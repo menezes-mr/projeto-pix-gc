@@ -46,13 +46,12 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
     setLoading(true);
     setError("");
     try {
-      const coords = await getCurrentCoordinates();
+      const coords = await getCurrentCoordinates().catch(() => null);
       const response = await api.post<PixTransaction>('/pix/transferencia', {
         chavePixDestino: recipient.chavePix,
         valor: amount,
         ...(scheduledAt ? { dataAgendamento: new Date(scheduledAt).toISOString() } : {}),
-        latitude: coords.latitude,
-        longitude: coords.longitude,
+        ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
       }, { timeout: 35000 });
       setTransaction(response.data);
       await refreshAccount();
