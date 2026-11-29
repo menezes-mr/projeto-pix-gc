@@ -137,9 +137,14 @@ export class ContaController {
   })
   async desbloquearConta(
     @Param('id') contaId: string,
+    @Req() req: RequestAutenticada,
     @Body() dto?: DesbloquearContaDto,
   ) {
-    return await this.contaService.desbloquearConta(contaId, dto);
+    const payload: DesbloquearContaDto = {
+      ...dto,
+      usuarioId: dto?.usuarioId ?? req.user?.usuarioId,
+    };
+    return await this.contaService.desbloquearConta(contaId, payload);
   }
 
   @Delete(':id')

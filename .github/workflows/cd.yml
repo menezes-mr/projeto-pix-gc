@@ -1,14 +1,27 @@
 name: CD - Deploy para VPS
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
     branches:
       - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-deploy-vps
+  cancel-in-progress: false
 
 jobs:
   deploy:
     name: Deploy via Docker Compose na VPS
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
 
     steps:
       - name: Conectar via SSH e reiniciar contêineres com as integrações
@@ -29,11 +42,8 @@ jobs:
             # 2. Derruba os contêineres antigos
             docker compose down --remove-orphans
 
-            # 3. Reconstrói e sobe os novos contêineres com as integrações
+            # 3. Reconstrói e sobe os novos contêineres (o CMD do backend já executa npx prisma migrate deploy)
             docker compose up -d --build
 
-            # 4. Aplica as migrations do Prisma no banco de dados
-            docker compose exec -T backend npx prisma migrate deploy
-
-            # 5. Limpa imagens antigas sem uso para economizar os 50 GB de disco
+            # 4. Limpa imagens antigas sem uso para economizar os 50 GB de disco
             docker image prune -f
