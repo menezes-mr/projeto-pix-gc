@@ -15,6 +15,14 @@ import * as bcrypt from 'bcrypt';
 export class UsuariosService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private omitirSenha<T extends { senha?: string }>(
+    usuario: T,
+  ): Omit<T, 'senha'> {
+    const copia = { ...usuario };
+    delete copia.senha;
+    return copia;
+  }
+
   async create(createUsuarioDto: CreateUsuarioDto) {
     const {
       nomeCompleto,
@@ -97,9 +105,7 @@ export class UsuariosService {
       return usuario;
     });
 
-    const usuarioSemSenha = { ...novoUsuario };
-    delete (usuarioSemSenha as { senha?: string }).senha;
-    return usuarioSemSenha;
+    return this.omitirSenha(novoUsuario);
   }
 
   async update(id: string, updateUsuarioDto: UpdateUsuarioDto) {
@@ -159,8 +165,7 @@ export class UsuariosService {
       return usuario;
     });
 
-    delete (usuarioAtualizado as { senha?: string }).senha;
-    return usuarioAtualizado;
+    return this.omitirSenha(usuarioAtualizado);
   }
 
   async remove(id: string) {
@@ -209,11 +214,12 @@ export class UsuariosService {
   }
 
   async findAll() {
-    return this.prisma.usuario.findMany({
+    const usuarios = await this.prisma.usuario.findMany({
       where: {
         status: 'ATIVO',
       },
     });
+    return usuarios.map((usuario) => this.omitirSenha(usuario));
   }
 
   async findOne(id: string) {
@@ -237,9 +243,7 @@ export class UsuariosService {
       throw new NotFoundException('Usuário inativo');
     }
 
-    const usuarioSemSenha = { ...usuario };
-    delete (usuarioSemSenha as { senha?: string }).senha;
-    return usuarioSemSenha;
+    return this.omitirSenha(usuario);
   }
 
   async listarLogs(usuarioId: string, page: number, limit: number) {

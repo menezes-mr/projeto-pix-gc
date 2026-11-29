@@ -43,6 +43,7 @@ export class RelatoriosService {
       .reduce((soma, item) => soma + item.valorTotal, 0);
 
     const transacoes = await this.prisma.transacaoPix.findMany({
+      relationLoadStrategy: 'join',
       where: {
         OR: [
           { dataEfetivacao: { gte: inicio, lte: fim } },
@@ -55,14 +56,32 @@ export class RelatoriosService {
         contaOrigem: {
           include: {
             usuarios: {
-              include: { usuario: true },
+              include: {
+                usuario: {
+                  select: {
+                    usuarioId: true,
+                    nomeCompleto: true,
+                    cpfCnpj: true,
+                    email: true,
+                  },
+                },
+              },
             },
           },
         },
         contaDestino: {
           include: {
             usuarios: {
-              include: { usuario: true },
+              include: {
+                usuario: {
+                  select: {
+                    usuarioId: true,
+                    nomeCompleto: true,
+                    cpfCnpj: true,
+                    email: true,
+                  },
+                },
+              },
             },
           },
         },
@@ -99,10 +118,20 @@ export class RelatoriosService {
 
   async listarTodasContas() {
     const contas = await this.prisma.conta.findMany({
+      relationLoadStrategy: 'join',
       orderBy: { dataCriacao: 'desc' },
       include: {
         usuarios: {
-          include: { usuario: true },
+          include: {
+            usuario: {
+              select: {
+                usuarioId: true,
+                nomeCompleto: true,
+                cpfCnpj: true,
+                email: true,
+              },
+            },
+          },
         },
         chavesPix: {
           where: { status: 'ATIVA' },

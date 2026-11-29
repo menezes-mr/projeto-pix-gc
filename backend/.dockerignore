@@ -1,7 +1,11 @@
 node_modules
 dist
-*.tsbuildinfo
+coverage
 .env
-npm-debug.log
-yarn-error.log
+.env.*
+!.env.example
+npm-debug.log*
+yarn-error.log*
 .git
+.agents
+.claude

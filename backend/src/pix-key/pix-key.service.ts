@@ -190,19 +190,7 @@ export class PixKeyService {
 
   async inativarChavePix(id: string, contaId: string, usuarioId: string) {
     await this.validarContaUsuario(contaId, usuarioId);
-
-    let chave = await this.prisma.chavePix.findUnique({
-      where: { chaveId: id },
-    });
-    if (!chave) {
-      chave = await this.prisma.chavePix.findUnique({
-        where: { valorChave: id },
-      });
-    }
-
-    if (!chave || chave.contaId !== contaId) {
-      throw new NotFoundException('Chave PIX não encontrada para esta conta.');
-    }
+    const chave = await this.buscarChaveDaConta(id, contaId);
 
     if (chave.status === 'INATIVA') {
       throw new BadRequestException('Chave PIX já se encontra inativa.');
@@ -315,7 +303,16 @@ export class PixKeyService {
         conta: {
           include: {
             usuarios: {
-              include: { usuario: true },
+              include: {
+                usuario: {
+                  select: {
+                    usuarioId: true,
+                    nomeCompleto: true,
+                    cpfCnpj: true,
+                    status: true,
+                  },
+                },
+              },
             },
           },
         },
