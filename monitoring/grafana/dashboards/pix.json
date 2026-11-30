@@ -1,5 +1,5 @@
 {
-  "title": "PIX \u2014 monitoramento",
+  "title": "PIX — monitoramento",
   "uid": "pix-monitoramento",
   "schemaVersion": 39,
   "version": 1,
@@ -7,7 +7,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "API dispon\u00edvel",
+      "title": "API disponível",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -28,7 +28,7 @@
     },
     {
       "id": 2,
-      "title": "Requisi\u00e7\u00f5es por segundo",
+      "title": "Requisições por segundo",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -70,7 +70,7 @@
     },
     {
       "id": 4,
-      "title": "Lat\u00eancia p95 (s)",
+      "title": "Latência p95 (s)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -112,7 +112,7 @@
     },
     {
       "id": 6,
-      "title": "Mem\u00f3ria dispon\u00edvel (bytes)",
+      "title": "Memória disponível (bytes)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -133,7 +133,7 @@
     },
     {
       "id": 7,
-      "title": "Disco dispon\u00edvel (bytes)",
+      "title": "Disco disponível (bytes)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -154,7 +154,7 @@
     },
     {
       "id": 8,
-      "title": "Mem\u00f3ria Node.js (bytes)",
+      "title": "Memória Node.js (bytes)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -169,6 +169,116 @@
       "gridPos": {
         "x": 12,
         "y": 24,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 9,
+      "title": "Operações PIX por resultado (5 min)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (tipo, resultado) (increase(pix_operacoes_total[5m]))",
+          "refId": "A",
+          "legendFormat": "{{tipo}} {{resultado}} {{motivo}} {{situacao}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 10,
+      "title": "Falhas PIX por motivo (5 min)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum by (tipo, motivo) (increase(pix_operacoes_total{resultado=\"falha\"}[5m]))",
+          "refId": "A",
+          "legendFormat": "{{tipo}} {{resultado}} {{motivo}} {{situacao}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 11,
+      "title": "Duração das operações PIX p95 (s)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, tipo) (rate(pix_operacao_duracao_seconds_bucket[5m])))",
+          "refId": "A",
+          "legendFormat": "{{tipo}} {{resultado}} {{motivo}} {{situacao}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 12,
+      "title": "PIX agendados pendentes e atrasados",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "pix_agendamentos_pendentes",
+          "refId": "A",
+          "legendFormat": "{{tipo}} {{resultado}} {{motivo}} {{situacao}}"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "id": 13,
+      "title": "Erros HTTP 5xx (%)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "100 * sum(rate(pix_http_request_duration_seconds_count{status_code=~\"5..\"}[5m])) / sum(rate(pix_http_request_duration_seconds_count[5m]))",
+          "refId": "A",
+          "legendFormat": "{{tipo}} {{resultado}} {{motivo}} {{situacao}}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 48,
         "w": 12,
         "h": 8
       }
