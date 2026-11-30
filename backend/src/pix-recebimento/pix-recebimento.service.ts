@@ -1,3 +1,4 @@
+import { medirPix } from '../metrics/pix-metrics';
 import {
   Injectable,
   ForbiddenException,
@@ -16,6 +17,7 @@ export class PixRecebimentoService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
+  @medirPix('recebimento')
   async receberPix(
     contexto: { contaOrigemId: string; usuarioId: string },
     dto: RecebimentoPixDto,

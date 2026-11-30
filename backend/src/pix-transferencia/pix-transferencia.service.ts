@@ -1,3 +1,4 @@
+import { medirPix } from '../metrics/pix-metrics';
 import {
   BadRequestException,
   ConflictException,
@@ -28,6 +29,7 @@ export class PixTransferenciaService {
     private readonly historicoPixService: HistoricoPixService,
   ) {}
 
+  @medirPix('estorno')
   async estornar(contexto: ContextoTransferenciaPix, dto: EstornoPixDto) {
     return this.prisma.$transaction(async (tx) => {
       const original = await tx.transacaoPix.findUnique({
@@ -107,6 +109,7 @@ export class PixTransferenciaService {
     });
   }
 
+  @medirPix('transferencia')
   async transferir(
     contexto: ContextoTransferenciaPix,
     dto: TransferenciaPixDto,
