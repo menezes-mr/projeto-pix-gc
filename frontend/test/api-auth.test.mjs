@@ -45,3 +45,23 @@ test('preserva a autorização explícita de requisições administrativas', () 
   requestInterceptor('token-da-aba')(config);
   assert.equal(config.authorization(), 'Bearer token-admin');
 });
+
+test('resolve baseURL dinamicamente com o IP ou domínio da VPS quando acessado remotamente', () => {
+  let createdBaseUrl;
+  const api = { interceptors: { request: { use: () => {} } } };
+  const axios = {
+    create: (opts) => {
+      createdBaseUrl = opts.baseURL;
+      return api;
+    },
+  };
+  const exportsObj = {};
+  vm.runInNewContext(js, {
+    exports: exportsObj,
+    require: () => axios,
+    process: { env: {} },
+    window: { location: { protocol: 'http:', hostname: '203.0.113.50' } },
+    sessionStorage: { getItem: () => null },
+  });
+  assert.equal(createdBaseUrl, 'http://203.0.113.50:3333');
+});
