@@ -1,3 +1,4 @@
+import { medirPix } from '../metrics/pix-metrics';
 import {
   BadRequestException,
   ForbiddenException,
@@ -29,6 +30,7 @@ export class PixAgendadoService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
+  @medirPix('cancelamento')
   async cancelar(transacaoId: string, usuarioId: string) {
     return this.prisma.$transaction(async (tx) => {
       const registros = await tx.$queryRaw<Array<{ transacaoId: string }>>`
@@ -122,6 +124,7 @@ export class PixAgendadoService {
     }
   }
 
+  @medirPix('agendado')
   async executar(transacaoId: string, agora = new Date()) {
     const resultado = await this.prisma.$transaction(async (tx) => {
       const [pendente] = await tx.$queryRaw<TransacaoPix[]>`
