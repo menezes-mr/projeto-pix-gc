@@ -19,6 +19,7 @@ import {
 } from '../common/enums/status.enum';
 import { BloquearContaDto } from './dto/bloquear-conta.dto';
 import { DesbloquearContaDto } from './dto/desbloquear-conta.dto';
+import { AuthService } from '../auth/auth.service';
 
 @Injectable()
 export class ContaService {
@@ -563,6 +564,7 @@ export class ContaService {
             dataAtualizacao: new Date(),
           },
         });
+        AuthService.limparTentativasFalhas(usuarioConta.usuarioId);
       }
 
       const detalheMotivo = dto?.motivo ? ` | Motivo: ${dto.motivo}` : '';
