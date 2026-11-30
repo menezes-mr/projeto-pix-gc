@@ -11,18 +11,162 @@ import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
+  static readonly MAX_TENTATIVAS_SENHA = 5;
+  private static readonly tentativasFalhas = new Map<string, number>();
+
+  static limparTentativasFalhas(usuarioId?: string) {
+    if (!usuarioId) {
+      AuthService.tentativasFalhas.clear();
+      return;
+    }
+    AuthService.tentativasFalhas.delete(usuarioId);
+  }
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
   ) {}
 
+  private async registrarFalhaSenha(usuario: {
+    usuarioId: string;
+    papelSistema?: string;
+    contas?: { contaId: string; papel: string }[];
+  }): Promise<never> {
+    if (usuario.papelSistema === 'ADMIN') {
+      throw new UnauthorizedException('Credenciais inválidas');
+    }
+
+    const tentativasMemoria =
+      (AuthService.tentativasFalhas.get(usuario.usuarioId) ?? 0) + 1;
+    AuthService.tentativasFalhas.set(usuario.usuarioId, tentativasMemoria);
+
+    if (this.prisma.logAtividade?.create) {
+      await this.prisma.logAtividade.create({
+        data: {
+          usuarioId: usuario.usuarioId,
+          acao: 'TENTATIVA_LOGIN_FALHA',
+        },
+      });
+    }
+
+    let tentativas = tentativasMemoria;
+    if (this.prisma.logAtividade?.findMany) {
+      const logsRecentes = await this.prisma.logAtividade.findMany({
+        where: {
+          usuarioId: usuario.usuarioId,
+          OR: [
+            { acao: 'TENTATIVA_LOGIN_FALHA' },
+            { acao: 'LOGIN_SUCESSO' },
+            { acao: { startsWith: 'DESBLOQUEIO_CONTA' } },
+            { acao: { startsWith: 'BLOQUEIO_' } },
+          ],
+        },
+        orderBy: { dataHora: 'desc' },
+        take: AuthService.MAX_TENTATIVAS_SENHA,
+      });
+
+      if (Array.isArray(logsRecentes) && logsRecentes.length > 0) {
+        let falhasBanco = 0;
+        for (const log of logsRecentes) {
+          if (log.acao === 'TENTATIVA_LOGIN_FALHA') {
+            falhasBanco++;
+          } else {
+            break;
+          }
+        }
+        tentativas = Math.max(falhasBanco, tentativasMemoria);
+        AuthService.tentativasFalhas.set(usuario.usuarioId, tentativas);
+      }
+    }
+
+    if (tentativas >= AuthService.MAX_TENTATIVAS_SENHA) {
+      const vinculosTitular = (usuario.contas ?? []).filter(
+        (v) => v.papel === 'TITULAR',
+      );
+      const contaIdsParaBloquear = (
+        vinculosTitular.length > 0 ? vinculosTitular : (usuario.contas ?? [])
+      ).map((v) => v.contaId);
+
+      const aplicarBloqueio = async (tx: PrismaService) => {
+        if (tx.usuario?.update) {
+          await tx.usuario.update({
+            where: { usuarioId: usuario.usuarioId },
+            data: { status: 'BLOQUEADO', dataAtualizacao: new Date() },
+          });
+        }
+        if (contaIdsParaBloquear.length > 0) {
+          if (tx.conta?.updateMany) {
+            await tx.conta.updateMany({
+              where: { contaId: { in: contaIdsParaBloquear } },
+              data: { status: 'BLOQUEADA', dataAtualizacao: new Date() },
+            });
+          } else if (tx.conta?.update) {
+            for (const idConta of contaIdsParaBloquear) {
+              await tx.conta.update({
+                where: { contaId: idConta },
+                data: { status: 'BLOQUEADA', dataAtualizacao: new Date() },
+              });
+            }
+          }
+          if (tx.transacaoPix?.updateMany) {
+            await tx.transacaoPix.updateMany({
+              where: {
+                contaOrigemId: { in: contaIdsParaBloquear },
+                status: 'PENDENTE',
+              },
+              data: { status: 'CANCELADA' },
+            });
+          }
+        }
+        if (tx.logAtividade?.create) {
+          await tx.logAtividade.create({
+            data: {
+              usuarioId: usuario.usuarioId,
+              acao: 'BLOQUEIO_TENTATIVAS_SENHA | Motivo: 5 tentativas consecutivas de senha incorreta',
+            },
+          });
+        }
+      };
+
+      if (typeof this.prisma.$transaction === 'function') {
+        await this.prisma.$transaction(async (tx) =>
+          aplicarBloqueio(tx as unknown as PrismaService),
+        );
+      } else {
+        await aplicarBloqueio(this.prisma);
+      }
+
+      AuthService.limparTentativasFalhas(usuario.usuarioId);
+      throw new ForbiddenException(
+        'Conta bloqueada por segurança após 5 tentativas de senha incorretas.',
+      );
+    }
+
+    const restantes = AuthService.MAX_TENTATIVAS_SENHA - tentativas;
+    throw new UnauthorizedException(
+      `Credenciais inválidas. Restam ${restantes} ${restantes === 1 ? 'tentativa' : 'tentativas'} antes do bloqueio da conta.`,
+    );
+  }
+
   async login(loginDto: LoginDto) {
     const { identificador, senha } = loginDto;
+    const identificadorLimpo = identificador.trim();
+    const apenasDigitos = identificadorLimpo.replace(/\D/g, '');
+    const condicoesIdentificador =
+      apenasDigitos &&
+      apenasDigitos !== identificadorLimpo &&
+      (apenasDigitos.length === 11 || apenasDigitos.length === 14)
+        ? [
+            { email: identificadorLimpo },
+            { cpfCnpj: identificadorLimpo },
+            { cpfCnpj: apenasDigitos },
+          ]
+        : [{ email: identificadorLimpo }, { cpfCnpj: identificadorLimpo }];
 
     const usuario = await this.prisma.usuario.findFirst({
       relationLoadStrategy: 'join',
       where: {
-        OR: [{ email: identificador }, { cpfCnpj: identificador }],
+        OR: condicoesIdentificador,
       },
       include: {
         contas: {
@@ -46,37 +190,47 @@ export class AuthService {
       throw new UnauthorizedException('Credenciais inválidas');
     }
 
+    const contasUsuario = usuario.contas ?? [];
+    const vinculoInicial =
+      contasUsuario.find(
+        (v) => v.papel === 'TITULAR' && v.conta.status === 'ATIVA',
+      ) ??
+      contasUsuario.find((v) => v.conta.status === 'ATIVA') ??
+      contasUsuario.find((v) => v.papel === 'TITULAR') ??
+      contasUsuario[0];
+    let conta = vinculoInicial?.conta;
+    let contaId = vinculoInicial?.contaId || null;
+    const papelAtivo = vinculoInicial?.papel || 'TITULAR';
+
+    if (
+      usuario.status === 'BLOQUEADO' ||
+      (conta && conta.status === 'BLOQUEADA')
+    ) {
+      throw new ForbiddenException(
+        'Acesso bloqueado: Usuário ou conta bloqueada por segurança.',
+      );
+    }
+
     const isPasswordValid = await bcrypt.compare(senha, usuario.senha);
 
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Credenciais inválidas');
-    }
-
-    if (usuario.status === 'BLOQUEADO') {
-      throw new ForbiddenException(
-        'Acesso bloqueado: Usuário ou conta bloqueada por suspeita de fraude. Entre em contato com a administração.',
-      );
+      await this.registrarFalhaSenha(usuario);
     }
 
     if (usuario.status !== 'ATIVO') {
       throw new UnauthorizedException('Usuário inativo.');
     }
 
-    const vinculoInicial =
-      usuario.contas.find(
-        (v) => v.papel === 'TITULAR' && v.conta.status === 'ATIVA',
-      ) ??
-      usuario.contas.find((v) => v.conta.status === 'ATIVA') ??
-      usuario.contas.find((v) => v.papel === 'TITULAR') ??
-      usuario.contas[0];
-    let conta = vinculoInicial?.conta;
-    let contaId = vinculoInicial?.contaId || null;
-    const papelAtivo = vinculoInicial?.papel || 'TITULAR';
-
-    if (conta && conta.status === 'BLOQUEADA') {
-      throw new ForbiddenException(
-        'Acesso bloqueado: Conta bancária bloqueada por suspeita de fraude. Entre em contato com a administração.',
-      );
+    AuthService.limparTentativasFalhas(usuario.usuarioId);
+    if (this.prisma.logAtividade?.create) {
+      await this.prisma.logAtividade
+        .create({
+          data: {
+            usuarioId: usuario.usuarioId,
+            acao: 'LOGIN_SUCESSO',
+          },
+        })
+        .catch(() => undefined);
     }
 
     if (!contaId || !conta) {

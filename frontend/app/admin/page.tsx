@@ -294,13 +294,19 @@ export default function AdminPage() {
     }
   };
 
-  const contasFiltradas = contas.filter((c) => {
-    const termo = buscaConta.toLowerCase();
-    const nome = c.titular?.nomeCompleto.toLowerCase() || "";
-    const cpf = c.titular?.cpfCnpj || "";
-    const numero = c.numeroConta || "";
-    return nome.includes(termo) || cpf.includes(termo) || numero.includes(termo);
-  });
+  const contasFiltradas = contas
+    .filter((c) => {
+      const termo = buscaConta.toLowerCase();
+      const nome = c.titular?.nomeCompleto.toLowerCase() || "";
+      const cpf = c.titular?.cpfCnpj || "";
+      const numero = c.numeroConta || "";
+      return nome.includes(termo) || cpf.includes(termo) || numero.includes(termo);
+    })
+    .sort((a, b) => {
+      const pesoA = a.status === "BLOQUEADA" ? 0 : a.status === "ATIVA" ? 1 : 2;
+      const pesoB = b.status === "BLOQUEADA" ? 0 : b.status === "ATIVA" ? 1 : 2;
+      return pesoA - pesoB;
+    });
 
   const totalTransacoesGeral =
     relatorio?.detalhamento.reduce((acc, curr) => acc + curr.quantidade, 0) ||
