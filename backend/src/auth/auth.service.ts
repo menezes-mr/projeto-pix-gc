@@ -138,7 +138,7 @@ export class AuthService {
 
       AuthService.limparTentativasFalhas(usuario.usuarioId);
       throw new ForbiddenException(
-        'Conta bloqueada por segurança após 5 tentativas de senha incorretas. O desbloqueio só pode ser realizado no painel do administrador.',
+        'Conta bloqueada por segurança após 5 tentativas de senha incorretas.',
       );
     }
 
@@ -207,7 +207,7 @@ export class AuthService {
       (conta && conta.status === 'BLOQUEADA')
     ) {
       throw new ForbiddenException(
-        'Acesso bloqueado: Usuário ou conta bloqueada por segurança. O desbloqueio só pode ser realizado no painel do administrador.',
+        'Acesso bloqueado: Usuário ou conta bloqueada por segurança.',
       );
     }
 

@@ -70,7 +70,7 @@ export default function DashboardLayout({
           </div>
 
           <p className="text-xs text-gray-500 mb-6">
-            Se você acredita que isso é um equívoco, entre em contato com o suporte ou aguarde a liberação pelo administrador do sistema.
+            Se você acredita que isso é um equívoco, entre em contato com o suporte.
           </p>
 
           <div className="w-full flex flex-col sm:flex-row gap-3">

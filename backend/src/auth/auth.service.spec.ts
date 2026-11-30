@@ -209,7 +209,7 @@ describe('bloqueio de conta após 5 tentativas de senha incorretas', () => {
         senha: 'SenhaErrada!',
       }),
     ).rejects.toThrow(
-      'Conta bloqueada por segurança após 5 tentativas de senha incorretas. O desbloqueio só pode ser realizado no painel do administrador.',
+      'Conta bloqueada por segurança após 5 tentativas de senha incorretas.',
     );
 
     expect(obterStatus()).toEqual({

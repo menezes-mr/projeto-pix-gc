@@ -139,27 +139,35 @@ export class RelatoriosService {
       },
     });
 
-    return contas.map((conta) => {
-      const usuarioTitular =
-        conta.usuarios.find((u) => u.papel === 'TITULAR')?.usuario ??
-        conta.usuarios[0]?.usuario;
-      return {
-        contaId: conta.contaId,
-        numeroConta: conta.numeroConta,
-        saldo: Number(conta.saldo),
-        limiteDiarioPix: Number(conta.limiteDiarioPix),
-        status: conta.status,
-        dataCriacao: conta.dataCriacao,
-        titular: usuarioTitular
-          ? {
-              nomeCompleto: usuarioTitular.nomeCompleto,
-              cpfCnpj: usuarioTitular.cpfCnpj,
-              email: usuarioTitular.email,
-              usuarioId: usuarioTitular.usuarioId,
-            }
-          : null,
-        totalChaves: conta.chavesPix.length,
-      };
-    });
+    return contas
+      .map((conta) => {
+        const usuarioTitular =
+          conta.usuarios.find((u) => u.papel === 'TITULAR')?.usuario ??
+          conta.usuarios[0]?.usuario;
+        return {
+          contaId: conta.contaId,
+          numeroConta: conta.numeroConta,
+          saldo: Number(conta.saldo),
+          limiteDiarioPix: Number(conta.limiteDiarioPix),
+          status: conta.status,
+          dataCriacao: conta.dataCriacao,
+          titular: usuarioTitular
+            ? {
+                nomeCompleto: usuarioTitular.nomeCompleto,
+                cpfCnpj: usuarioTitular.cpfCnpj,
+                email: usuarioTitular.email,
+                usuarioId: usuarioTitular.usuarioId,
+              }
+            : null,
+          totalChaves: conta.chavesPix.length,
+        };
+      })
+      .sort((a, b) => {
+        const pesoA =
+          a.status === 'BLOQUEADA' ? 0 : a.status === 'ATIVA' ? 1 : 2;
+        const pesoB =
+          b.status === 'BLOQUEADA' ? 0 : b.status === 'ATIVA' ? 1 : 2;
+        return pesoA - pesoB;
+      });
   }
 }
