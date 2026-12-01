@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
+import { copyToClipboard } from "@/lib/clipboard";
 import { gerarPayloadPix } from "@/lib/pix-payload";
 
 type Chave = {
@@ -59,11 +60,11 @@ export function PixCobranca() {
     }
   }
   async function copiar() {
-    try {
-      await navigator.clipboard.writeText(payload);
+    const copied = await copyToClipboard(payload);
+    if (copied) {
       setMensagem("Código copiado.");
       setErro("");
-    } catch {
+    } else {
       setErro(
         "Não foi possível copiar. Selecione e copie o código manualmente.",
       );

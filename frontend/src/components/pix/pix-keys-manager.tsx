@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { copyToClipboard } from "@/lib/clipboard";
 import { useAuth } from "@/contexts/auth-context";
 import axios from "axios";
 
@@ -98,12 +99,10 @@ export function PixKeysManager({ onKeysChanged }: { onKeysChanged?: () => void }
   const isLimitReached = activeCount >= 5;
 
   const handleCopyKey = async (chaveId: string, valorChave: string) => {
-    try {
-      await navigator.clipboard.writeText(valorChave);
+    const copied = await copyToClipboard(valorChave);
+    if (copied) {
       setCopiedId(chaveId);
       setTimeout(() => setCopiedId(null), 2000);
-    } catch {
-      // ignore clipboard error
     }
   };
 
