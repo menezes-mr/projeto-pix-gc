@@ -51,10 +51,15 @@ export function BalanceCard() {
         </h2>
       </div>
 
-      <div className="inline-flex items-center gap-2 bg-white/15 px-3 py-1.5 rounded-full text-xs font-medium">
-        <Zap className="w-3 h-3 text-green-300 fill-green-300" />
-        <span className="text-white/95">
-          Limite Diário PIX: <strong className="text-white">{formattedLimit}</strong>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="inline-flex items-center gap-2 bg-white/15 px-3 py-1.5 rounded-full text-xs font-medium">
+          <Zap className="w-3 h-3 text-emerald-300 fill-emerald-300" />
+          <span className="text-white/95">
+            Limite Diário PIX: <strong className="text-white">{formattedLimit}</strong>
+          </span>
+        </div>
+        <span className="text-xs font-extrabold tracking-tight text-white/85">
+          Uru<span className="text-emerald-300">Bank</span>
         </span>
       </div>
     </div>

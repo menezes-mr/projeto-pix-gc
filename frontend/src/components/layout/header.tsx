@@ -7,6 +7,7 @@ import { Home, Zap, FileText, User, Bell, LogOut, ArrowLeftRight, Loader2 } from
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
+import { UruBankLogo } from "@/components/brand/urubank-logo";
 
 export function Header() {
   const pathname = usePathname();
@@ -80,9 +81,10 @@ export function Header() {
   return (
     <header className="w-full bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
       <div className="flex items-center gap-4">
-        <div className="w-10 h-10 bg-slate-900 rounded-lg flex items-center justify-center text-white font-bold text-xl">
-          {user?.name?.charAt(0).toUpperCase() || "U"}
-        </div>
+        <Link href="/" aria-label="UruBank Início" className="shrink-0">
+          <UruBankLogo size="sm" />
+        </Link>
+        <div className="hidden sm:block h-7 w-px bg-gray-200" aria-hidden="true" />
         <div className="flex flex-col">
           <div className="flex items-center gap-2">
             <span className="text-xs text-gray-500 font-medium">Bem-vindo de volta,</span>

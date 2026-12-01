@@ -68,8 +68,8 @@ async function bootstrap() {
   });
 
   const config = new DocumentBuilder()
-    .setTitle('Projeto PIX GC')
-    .setDescription('API do sistema de pagamentos PIX')
+    .setTitle('UruBank API')
+    .setDescription('API do sistema bancário e de pagamentos PIX do UruBank')
     .setVersion('1.0')
     .addBearerAuth()
     .build();
