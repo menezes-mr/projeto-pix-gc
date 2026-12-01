@@ -12,7 +12,7 @@ services:
     network_mode: host
     restart: unless-stopped
     environment:
-      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_ADDR: 0.0.0.0
       GF_SERVER_HTTP_PORT: 13001
       GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:13001/}
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
