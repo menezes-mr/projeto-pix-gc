@@ -161,12 +161,19 @@ Trilha de auditoria e segurança das ações realizadas pelos usuários e admini
    docker compose up -d --build
    ```
 
-3. Acesse os serviços no navegador:
-   * **Frontend:** [http://localhost:3000](http://localhost:3000)
+3. Acesse os serviços no navegador (local):
+   * **Frontend (UruBank):** [http://localhost:3000](http://localhost:3000)
+   * **Painel Administrativo:** [http://localhost:3000/admin](http://localhost:3000/admin)
    * **Backend API:** [http://localhost:3333](http://localhost:3333)
    * **Documentação Swagger:** [http://localhost:3333/docs](http://localhost:3333/docs)
    * **Prisma Studio (Banco de Dados Visual):** [http://localhost:5555](http://localhost:5555)
    * **PostgreSQL:** `localhost:5432` (banco: `pix_db`, usuário: `pix_user`)
+
+### Ambiente em Produção (VPS)
+* **Frontend (UruBank):** [http://137.131.151.55:3000](http://137.131.151.55:3000)
+* **Painel Administrativo:** [http://137.131.151.55:3000/admin](http://137.131.151.55:3000/admin)
+* **Backend API / Swagger:** [http://137.131.151.55:3333/docs](http://137.131.151.55:3333/docs)
+* **Grafana (Monitoramento):** [http://137.131.151.55:13001](http://137.131.151.55:13001)
 
 ## Monitoramento (Grafana e Prometheus)
 
@@ -187,15 +194,15 @@ docker compose -p pix-monitoring -f monitoring/compose.yml up -d
 * **Prometheus (Targets):** [http://localhost:19090/targets](http://localhost:19090/targets)
 
 ### Acessar o Grafana na VPS
-Na pasta do projeto na VPS, informe o IP público (ou domínio HTTPS com proxy reverso) antes de subir a stack:
+Na pasta do projeto na VPS, configure a senha e o endereço público antes de subir a stack:
 
 ```bash
 export GRAFANA_ADMIN_PASSWORD='defina-uma-senha-forte'
-export GRAFANA_ROOT_URL='http://IP_DA_VPS:13001/'
+export GRAFANA_ROOT_URL='http://137.131.151.55:13001/'
 docker compose -p pix-monitoring -f monitoring/compose.yml up -d
 ```
 
-* Acesse `http://IP_DA_VPS:13001` no navegador (com a porta TCP `13001` liberada no firewall da VPS; para uso permanente, prefira HTTPS via proxy reverso).
+* **Acesso direto no navegador:** [http://137.131.151.55:13001](http://137.131.151.55:13001) *(com a porta TCP `13001` liberada no firewall da VPS; para uso permanente, prefira HTTPS via proxy reverso).*
 * **Não exponha** as portas internas de métricas (`19090`, `9100` e `9464`).
 * Para parar o monitoramento sem perder os dados, execute `docker compose -p pix-monitoring -f monitoring/compose.yml down` (evite `down -v`).
 * Mais detalhes sobre os painéis e métricas PIX estão em [monitoring/README.md](monitoring/README.md).
