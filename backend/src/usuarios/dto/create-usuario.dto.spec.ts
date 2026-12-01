@@ -18,3 +18,24 @@ describe('validação de CPF no cadastro', () => {
     expect(errosDocumento('00000000000')).not.toHaveLength(0);
   });
 });
+
+describe('validação de telefone obrigatório no cadastro', () => {
+  function errosTelefone(telefone?: string) {
+    const dto = new CreateUsuarioDto();
+    if (telefone !== undefined) {
+      dto.telefone = telefone;
+    }
+    return validateSync(dto).filter((erro) => erro.property === 'telefone');
+  }
+
+  it('rejeita cadastro sem telefone ou com formato inválido', () => {
+    expect(errosTelefone(undefined)).not.toHaveLength(0);
+    expect(errosTelefone('')).not.toHaveLength(0);
+    expect(errosTelefone('11999')).not.toHaveLength(0);
+  });
+
+  it('aceita telefone válido com 10 ou 11 dígitos', () => {
+    expect(errosTelefone('1133334444')).toHaveLength(0);
+    expect(errosTelefone('11999998888')).toHaveLength(0);
+  });
+});

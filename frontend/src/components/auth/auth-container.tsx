@@ -54,6 +54,12 @@ export function AuthContainer() {
     setIsSubmitting(true);
     try {
       if (mode === "register") {
+        const phoneDigits = phone.replace(/\D/g, "");
+        if (phoneDigits.length < 10 || phoneDigits.length > 11) {
+          setError("Informe um telefone válido com DDD (10 ou 11 dígitos).");
+          setIsSubmitting(false);
+          return;
+        }
         if (!isPasswordValid) {
           setError(
             "A senha deve cumprir todos os requisitos: no mínimo 8 caracteres, número, letra maiúscula e caractere especial."
@@ -198,9 +204,11 @@ export function AuthContainer() {
                 type="tel"
                 autoComplete="tel"
                 placeholder="(11) 99999-9999"
+                maxLength={15}
                 iconLeft={<Phone className="w-5 h-5" />}
                 value={phone}
                 onChange={(e) => setPhone(formatPhone(e.target.value))}
+                required
               />
             </div>
 

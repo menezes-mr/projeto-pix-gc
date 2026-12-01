@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { UsuariosService } from './usuarios.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -244,5 +248,37 @@ describe('UsuariosService', () => {
         '2026-11-30',
       ),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('deve rejeitar cadastro quando o telefone ja estiver em uso por outro usuario', async () => {
+    prisma.usuario.findFirst.mockResolvedValue({
+      usuarioId: 'u-existente',
+      email: 'outro@email.com',
+      cpfCnpj: '99988877766',
+      telefone: '11999999999',
+    });
+
+    await expect(
+      service.create({
+        ...baseDto,
+        senha: 'SenhaForte123!',
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('deve rejeitar atualizacao de perfil quando o telefone ja estiver em uso por outro usuario', async () => {
+    prisma.usuario.findFirst
+      .mockResolvedValueOnce({
+        usuarioId: 'u-1',
+        status: 'ATIVO',
+      })
+      .mockResolvedValueOnce({
+        usuarioId: 'u-2',
+        telefone: '11988887777',
+      });
+
+    await expect(
+      service.update('u-1', { telefone: '11988887777' }),
+    ).rejects.toThrow(ConflictException);
   });
 });

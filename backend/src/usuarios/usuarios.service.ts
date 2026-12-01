@@ -23,6 +23,25 @@ export class UsuariosService {
     return copia;
   }
 
+  private normalizarTelefone(telefone: string): string {
+    return telefone.replace(/\D/g, '');
+  }
+
+  private candidatosTelefone(telefone: string): string[] {
+    const digitos = this.normalizarTelefone(telefone);
+    const candidatos = new Set<string>([digitos]);
+    if (digitos.length === 10) {
+      candidatos.add(
+        `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`,
+      );
+    } else if (digitos.length === 11) {
+      candidatos.add(
+        `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`,
+      );
+    }
+    return Array.from(candidatos);
+  }
+
   async create(createUsuarioDto: CreateUsuarioDto) {
     const {
       nomeCompleto,
@@ -35,15 +54,39 @@ export class UsuariosService {
       receberPush,
     } = createUsuarioDto;
 
+    const telefoneLimpo = this.normalizarTelefone(telefone ?? '');
+    if (!/^\d{10,11}$/.test(telefoneLimpo)) {
+      throw new BadRequestException(
+        'O telefone é obrigatório e deve conter apenas números (DDD + número, entre 10 e 11 dígitos)',
+      );
+    }
+
     const usuarioExistente = await this.prisma.usuario.findFirst({
       where: {
-        OR: [{ email }, { cpfCnpj }],
+        OR: [
+          { email },
+          { cpfCnpj },
+          { telefone: { in: this.candidatosTelefone(telefoneLimpo) } },
+        ],
       },
     });
 
     if (usuarioExistente) {
+      const telefoneConflitante =
+        Boolean(usuarioExistente.telefone) &&
+        this.normalizarTelefone(usuarioExistente.telefone ?? '') ===
+          telefoneLimpo;
+      if (
+        telefoneConflitante &&
+        usuarioExistente.email !== email &&
+        usuarioExistente.cpfCnpj !== cpfCnpj
+      ) {
+        throw new ConflictException(
+          'O telefone informado já está cadastrado no sistema',
+        );
+      }
       throw new ConflictException(
-        'CPF/CNPJ ou Email já cadastrados no sistema',
+        'CPF/CNPJ, Email ou Telefone já cadastrados no sistema',
       );
     }
 
@@ -67,7 +110,7 @@ export class UsuariosService {
           nomeCompleto,
           email,
           cpfCnpj,
-          telefone,
+          telefone: telefoneLimpo,
           senha: senhaHash,
           status: 'ATIVO',
           receberSms: Boolean(receberSms),
@@ -133,6 +176,30 @@ export class UsuariosService {
           'O e-mail informado já está em uso por outro usuário',
         );
       }
+    }
+
+    if (updateUsuarioDto.telefone !== undefined) {
+      const telefoneLimpo = this.normalizarTelefone(updateUsuarioDto.telefone);
+      if (!/^\d{10,11}$/.test(telefoneLimpo)) {
+        throw new BadRequestException(
+          'O telefone deve conter apenas números (DDD + número, entre 10 e 11 dígitos)',
+        );
+      }
+
+      const telefoneEmUso = await this.prisma.usuario.findFirst({
+        where: {
+          telefone: { in: this.candidatosTelefone(telefoneLimpo) },
+          usuarioId: { not: id },
+        },
+      });
+
+      if (telefoneEmUso) {
+        throw new ConflictException(
+          'O telefone informado já está em uso por outro usuário',
+        );
+      }
+
+      updateUsuarioDto.telefone = telefoneLimpo;
     }
 
     if (updateUsuarioDto.senha) {
