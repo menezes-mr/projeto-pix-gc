@@ -55,21 +55,30 @@ export class UsuariosController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Gerar relatório consolidado de transações do usuário por período',
+    summary: 'Gerar relatório de transações do usuário por período e conta',
   })
   @ApiQuery({ name: 'dataInicio', required: false, type: String })
   @ApiQuery({ name: 'dataFim', required: false, type: String })
+  @ApiQuery({ name: 'contaId', required: false, type: String })
+  @ApiQuery({ name: 'direcao', required: false, enum: ['ENTRADA', 'SAIDA'] })
+  @ApiQuery({ name: 'status', required: false, type: String })
   gerarRelatorioTransacoes(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: RequestAutenticada,
     @Query('dataInicio') dataInicio?: string,
     @Query('dataFim') dataFim?: string,
+    @Query('contaId', new ParseUUIDPipe({ optional: true })) contaId?: string,
+    @Query('direcao') direcao?: string,
+    @Query('status') status?: string,
   ) {
     return this.usuariosService.gerarRelatorioTransacoes(
       id,
       req.user.usuarioId,
       dataInicio,
       dataFim,
+      contaId,
+      direcao,
+      status,
     );
   }
 

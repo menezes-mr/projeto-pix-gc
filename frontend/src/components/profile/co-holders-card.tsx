@@ -17,6 +17,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
+import {
+  baixarRelatorioCsv,
+  type RelatorioUsuarioResponse,
+} from "@/lib/relatorio-csv";
 import { isAxiosError } from "axios";
 
 export interface CotitularItem {
@@ -33,44 +37,17 @@ export interface CotitularItem {
   };
 }
 
-interface RelatorioConsolidadoResponse {
-  usuarioId: string;
-  periodo?: {
-    dataInicio: string | null;
-    dataFim: string | null;
-  };
-  resumo: {
-    totalEnviado: number;
-    totalRecebido: number;
-    totalEntradas?: number;
-    totalSaidas?: number;
-    balancoPeriodo: number;
-    quantidadeTransacoes: number;
-  };
-  transacoes?: Array<{
-    transacaoId: string;
-    valor: number;
-    tipoOperacao: string;
-    direcao?: string;
-    status: string;
-    chavePixUtilizada: string | null;
-    dataEfetivacao: string | null;
-    dataAgendamento: string | null;
-    contaOrigem?: { agencia: string; numeroConta: string } | null;
-    contaDestino?: { agencia: string; numeroConta: string } | null;
-    usuarioSolicitante?: { nomeCompleto: string } | null;
-  }>;
-}
-
 const ROLE_STYLES: Record<string, string> = {
   TITULAR: "bg-indigo-50 text-indigo-700 border-indigo-200",
   OPERADOR: "bg-emerald-50 text-emerald-700 border-emerald-200",
   DEPENDENTE: "bg-amber-50 text-amber-700 border-amber-200",
 };
 
-function escapeCsvCell(value: unknown): string {
-  const text = value === null || value === undefined ? "" : String(value);
-  return `"${text.replace(/"/g, '""')}"`;
+function formatDateInput(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function CoHoldersCard() {
@@ -98,6 +75,13 @@ export function CoHoldersCard() {
 
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
+  const [escopoConta, setEscopoConta] = useState<"ATIVA" | "TODAS">("ATIVA");
+  const [filtroDirecao, setFiltroDirecao] = useState<"" | "ENTRADA" | "SAIDA">(
+    "",
+  );
+  const [filtroStatus, setFiltroStatus] = useState<
+    "" | "EFETIVADA" | "PENDENTE"
+  >("");
   const [exportingCsv, setExportingCsv] = useState(false);
 
   const carregarCotitulares = useCallback(async () => {
@@ -258,6 +242,35 @@ export function CoHoldersCard() {
     }
   };
 
+  const aplicarPeriodoRapido = (tipo: "7d" | "30d" | "mes" | "tudo") => {
+    setFeedback(null);
+    if (tipo === "tudo") {
+      setDataInicio("");
+      setDataFim("");
+      return;
+    }
+    const hoje = new Date();
+    const inicio = new Date(hoje);
+    if (tipo === "7d") {
+      inicio.setDate(hoje.getDate() - 7);
+    } else if (tipo === "30d") {
+      inicio.setDate(hoje.getDate() - 30);
+    } else {
+      inicio.setDate(1);
+    }
+    setDataInicio(formatDateInput(inicio));
+    setDataFim(formatDateInput(hoje));
+  };
+
+  const limparFiltrosRelatorio = () => {
+    setDataInicio("");
+    setDataFim("");
+    setEscopoConta("ATIVA");
+    setFiltroDirecao("");
+    setFiltroStatus("");
+    setFeedback(null);
+  };
+
   const handleExportarRelatorioCsv = async () => {
     if (!user?.id) return;
     if (dataInicio && dataFim && dataFim < dataInicio) {
@@ -272,102 +285,28 @@ export function CoHoldersCard() {
     setFeedback(null);
 
     try {
-      const response = await api.get<RelatorioConsolidadoResponse>(
+      const response = await api.get<RelatorioUsuarioResponse>(
         `/usuarios/${user.id}/relatorios/transacoes`,
         {
           params: {
+            ...(escopoConta === "ATIVA" && contaId ? { contaId } : {}),
             ...(dataInicio ? { dataInicio } : {}),
             ...(dataFim ? { dataFim } : {}),
+            ...(filtroDirecao ? { direcao: filtroDirecao } : {}),
+            ...(filtroStatus ? { status: filtroStatus } : {}),
           },
         },
       );
 
-      const dados = response.data;
-      const linhas: string[][] = [
-        ["RELATORIO FINANCEIRO CONSOLIDADO DO USUARIO"],
-        ["Usuario ID", dados.usuarioId],
-        ["Periodo Inicio", dataInicio || "Inicio"],
-        ["Periodo Fim", dataFim || "Atual"],
-        [
-          "Total de Entradas (R$)",
-          Number(dados.resumo.totalRecebido).toFixed(2),
-        ],
-        ["Total de Saidas (R$)", Number(dados.resumo.totalEnviado).toFixed(2)],
-        [
-          "Balanco do Periodo (R$)",
-          Number(dados.resumo.balancoPeriodo).toFixed(2),
-        ],
-        [
-          "Quantidade de Transacoes Efetivadas",
-          String(dados.resumo.quantidadeTransacoes),
-        ],
-        [],
-        [
-          "ID Transacao",
-          "Data/Hora",
-          "Direcao",
-          "Tipo Operacao",
-          "Status",
-          "Valor (R$)",
-          "Chave PIX",
-          "Conta Origem",
-          "Conta Destino",
-          "Solicitante",
-        ],
-      ];
-
-      for (const tx of dados.transacoes || []) {
-        const dataRef = tx.dataEfetivacao || tx.dataAgendamento || "";
-        const dataFormatada = dataRef
-          ? new Date(dataRef).toLocaleString("pt-BR")
-          : "";
-        const origem = tx.contaOrigem
-          ? `${tx.contaOrigem.agencia}/${tx.contaOrigem.numeroConta}`
-          : "";
-        const destino = tx.contaDestino
-          ? `${tx.contaDestino.agencia}/${tx.contaDestino.numeroConta}`
-          : "";
-
-        linhas.push([
-          tx.transacaoId,
-          dataFormatada,
-          tx.direcao || "",
-          tx.tipoOperacao,
-          tx.status,
-          Number(tx.valor).toFixed(2),
-          tx.chavePixUtilizada || "",
-          origem,
-          destino,
-          tx.usuarioSolicitante?.nomeCompleto || "",
-        ]);
-      }
-
-      const conteudoCsv =
-        "\uFEFF" +
-        linhas.map((linha) => linha.map(escapeCsvCell).join(";")).join("\r\n");
-
-      const blob = new Blob([conteudoCsv], {
-        type: "text/csv;charset=utf-8;",
+      baixarRelatorioCsv(response.data, {
+        dataInicio,
+        dataFim,
+        titularFallback: user.name,
       });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      const sufixoPeriodo =
-        dataInicio || dataFim
-          ? `_${dataInicio || "inicio"}_a_${dataFim || "atual"}`
-          : "";
-      link.setAttribute(
-        "download",
-        `relatorio_financeiro${sufixoPeriodo}.csv`,
-      );
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
 
       setFeedback({
         type: "success",
-        text: "Relatório financeiro exportado em CSV com sucesso!",
+        text: "Planilha de transferências exportada com sucesso!",
       });
     } catch (err: unknown) {
       if (isAxiosError<{ message?: string | string[] }>(err)) {
@@ -576,49 +515,165 @@ export function CoHoldersCard() {
         </ul>
       )}
 
-      <div className="border-t border-gray-100 pt-5 flex flex-col gap-3">
-        <div className="flex items-center gap-2 text-indigo-600">
-          <FileSpreadsheet className="w-4 h-4" />
-          <h4 className="text-sm font-semibold text-gray-900">
-            Exportação de Relatório Financeiro Consolidado
-          </h4>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleExportarRelatorioCsv();
+        }}
+        className="border-t border-gray-100 pt-5 flex flex-col gap-4"
+      >
+        <div className="flex items-start justify-between gap-2 flex-wrap">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2 text-indigo-600">
+              <FileSpreadsheet className="w-4 h-4" />
+              <h4 className="text-sm font-semibold text-gray-900">
+                Relatório de Transferências da Conta
+              </h4>
+            </div>
+            <p className="text-xs text-gray-500">
+              Baixe suas movimentações em planilha (CSV) com resumo do período,
+              sem expor identificadores internos de segurança.
+            </p>
+          </div>
+          {user?.accountNumber && (
+            <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full">
+              C/C {user.accountNumber}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => aplicarPeriodoRapido("7d")}
+            className="px-2.5 py-1 rounded-md border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-700 transition-colors"
+          >
+            Últimos 7 dias
+          </button>
+          <button
+            type="button"
+            onClick={() => aplicarPeriodoRapido("30d")}
+            className="px-2.5 py-1 rounded-md border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-700 transition-colors"
+          >
+            Últimos 30 dias
+          </button>
+          <button
+            type="button"
+            onClick={() => aplicarPeriodoRapido("mes")}
+            className="px-2.5 py-1 rounded-md border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-700 transition-colors"
+          >
+            Este mês
+          </button>
+          <button
+            type="button"
+            onClick={() => aplicarPeriodoRapido("tudo")}
+            className="px-2.5 py-1 rounded-md border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-700 transition-colors"
+          >
+            Todo o período
+          </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-xs font-semibold text-gray-700">
-            Data Inicial
+            Data inicial
             <input
               type="date"
               value={dataInicio}
+              max={dataFim || undefined}
               onChange={(e) => setDataInicio(e.target.value)}
               className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs text-gray-900"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-gray-700">
-            Data Final
+            Data final
             <input
               type="date"
               value={dataFim}
+              min={dataInicio || undefined}
               onChange={(e) => setDataFim(e.target.value)}
               className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs text-gray-900"
             />
           </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-gray-700">
+            Movimentações
+            <select
+              value={filtroDirecao}
+              onChange={(e) =>
+                setFiltroDirecao(e.target.value as "" | "ENTRADA" | "SAIDA")
+              }
+              className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs text-gray-900"
+            >
+              <option value="">Todas (entradas e saídas)</option>
+              <option value="ENTRADA">Somente entradas</option>
+              <option value="SAIDA">Somente saídas</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-gray-700">
+            Situação
+            <select
+              value={filtroStatus}
+              onChange={(e) =>
+                setFiltroStatus(
+                  e.target.value as "" | "EFETIVADA" | "PENDENTE",
+                )
+              }
+              className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs text-gray-900"
+            >
+              <option value="">Todas as situações</option>
+              <option value="EFETIVADA">Somente efetivadas</option>
+              <option value="PENDENTE">Somente pendentes/agendadas</option>
+            </select>
+          </label>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => void handleExportarRelatorioCsv()}
-          disabled={exportingCsv || !user?.id}
-          className="w-full bg-gray-900 hover:bg-black text-white gap-2 h-10 text-xs"
-        >
-          {exportingCsv ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Download className="w-4 h-4" />
+        {user?.accounts && user.accounts.length > 1 && (
+          <label className="flex flex-col gap-1 text-xs font-semibold text-gray-700">
+            Conta do relatório
+            <select
+              value={escopoConta}
+              onChange={(e) =>
+                setEscopoConta(e.target.value as "ATIVA" | "TODAS")
+              }
+              className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs text-gray-900"
+            >
+              <option value="ATIVA">
+                Somente conta ativa (C/C {user.accountNumber || "---"})
+              </option>
+              <option value="TODAS">
+                Todas as contas que participo ({user.accounts.length})
+              </option>
+            </select>
+          </label>
+        )}
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="submit"
+            disabled={exportingCsv || !user?.id}
+            className="flex-1 bg-gray-900 hover:bg-black text-white gap-2 h-10 text-xs"
+          >
+            {exportingCsv ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            Baixar Planilha (CSV)
+          </Button>
+          {(dataInicio ||
+            dataFim ||
+            filtroDirecao ||
+            filtroStatus ||
+            escopoConta !== "ATIVA") && (
+            <Button
+              type="button"
+              onClick={limparFiltrosRelatorio}
+              className="h-10 px-3 text-xs bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
+            >
+              Limpar
+            </Button>
           )}
-          Exportar Relatório (CSV)
-        </Button>
-      </div>
+        </div>
+      </form>
 
       {modalOpen && (
         <div

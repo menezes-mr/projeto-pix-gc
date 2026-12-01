@@ -185,11 +185,17 @@ describe('UsuariosService', () => {
     });
   });
 
-  it('deve gerar relatorio consolidado do usuario no periodo selecionado', async () => {
+  it('deve gerar relatorio consolidado do usuario no periodo selecionado sem expor IDs internos', async () => {
     prisma.usuario.findFirst.mockResolvedValue({
       usuarioId: 'u-1',
+      nomeCompleto: 'Maria Silva',
       status: 'ATIVO',
-      contas: [{ contaId: 'conta-1' }],
+      contas: [
+        {
+          contaId: 'conta-1',
+          conta: { agencia: '0001', numeroConta: '111111-1' },
+        },
+      ],
     });
     prisma.transacaoPix.aggregate
       .mockResolvedValueOnce({ _sum: { valor: new Prisma.Decimal(150) } })
@@ -207,16 +213,14 @@ describe('UsuariosService', () => {
         contaOrigemId: 'conta-2',
         contaDestinoId: 'conta-1',
         contaOrigem: {
-          contaId: 'conta-2',
           agencia: '0001',
           numeroConta: '222222-2',
         },
         contaDestino: {
-          contaId: 'conta-1',
           agencia: '0001',
           numeroConta: '111111-1',
         },
-        usuarioSolicitante: { usuarioId: 'u-2', nomeCompleto: 'João' },
+        usuarioSolicitante: { nomeCompleto: 'João' },
       },
     ]);
 
@@ -225,8 +229,15 @@ describe('UsuariosService', () => {
       'u-1',
       '2026-11-01',
       '2026-11-30',
+      'conta-1',
     );
 
+    expect(relatorio).not.toHaveProperty('usuarioId');
+    expect(relatorio.titular).toBe('Maria Silva');
+    expect(relatorio.conta).toEqual({
+      agencia: '0001',
+      numeroConta: '111111-1',
+    });
     expect(relatorio.resumo).toEqual({
       totalEnviado: 150,
       totalRecebido: 400,
@@ -237,6 +248,36 @@ describe('UsuariosService', () => {
     });
     expect(relatorio.transacoes).toHaveLength(1);
     expect(relatorio.transacoes[0].direcao).toBe('ENTRADA');
+    expect(relatorio.transacoes[0]).not.toHaveProperty('transacaoId');
+    expect(relatorio.transacoes[0]).not.toHaveProperty('contaOrigemId');
+    expect(relatorio.transacoes[0]).not.toHaveProperty('contaDestinoId');
+    expect(relatorio.transacoes[0].usuarioSolicitante).toEqual({
+      nomeCompleto: 'João',
+    });
+  });
+
+  it('deve rejeitar relatorio de conta que nao pertence ao usuario', async () => {
+    prisma.usuario.findFirst.mockResolvedValue({
+      usuarioId: 'u-1',
+      nomeCompleto: 'Maria Silva',
+      status: 'ATIVO',
+      contas: [
+        {
+          contaId: 'conta-1',
+          conta: { agencia: '0001', numeroConta: '111111-1' },
+        },
+      ],
+    });
+
+    await expect(
+      service.gerarRelatorioTransacoes(
+        'u-1',
+        'u-1',
+        '2026-11-01',
+        '2026-11-30',
+        'conta-terceiro',
+      ),
+    ).rejects.toThrow(ForbiddenException);
   });
 
   it('deve rejeitar relatorio de outro usuario com ForbiddenException', async () => {
