@@ -270,6 +270,7 @@ describe('UsuariosService', () => {
     prisma.usuario.findFirst
       .mockResolvedValueOnce({
         usuarioId: 'u-1',
+        email: 'fulano@email.com',
         status: 'ATIVO',
       })
       .mockResolvedValueOnce({
@@ -280,5 +281,53 @@ describe('UsuariosService', () => {
     await expect(
       service.update('u-1', { telefone: '11988887777' }),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('deve desativar chaves PIX de e-mail vinculadas ao e-mail anterior ao alterar e-mail', async () => {
+    const prismaExt = prisma as unknown as {
+      usuario: {
+        findFirst: jest.Mock;
+        update?: jest.Mock;
+      };
+      chavePix?: { updateMany: jest.Mock };
+    };
+    prismaExt.usuario.update = jest.fn().mockResolvedValue({
+      usuarioId: 'u-1',
+      email: 'novo@email.com',
+      senha: 'hash',
+    });
+    prismaExt.chavePix = {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    };
+
+    prisma.usuario.findFirst
+      .mockResolvedValueOnce({
+        usuarioId: 'u-1',
+        email: 'antigo@email.com',
+        status: 'ATIVO',
+      })
+      .mockResolvedValueOnce(null);
+
+    const atualizado = await service.update('u-1', {
+      email: 'novo@email.com',
+    });
+
+    expect(atualizado.email).toBe('novo@email.com');
+    expect(prismaExt.chavePix.updateMany).toHaveBeenCalledWith({
+      where: {
+        tipoChave: 'EMAIL',
+        valorChave: {
+          equals: 'antigo@email.com',
+          mode: 'insensitive',
+        },
+        status: { in: ['ATIVA', 'SUSPENSA'] },
+        conta: {
+          usuarios: {
+            some: { usuarioId: 'u-1' },
+          },
+        },
+      },
+      data: { status: 'INATIVA' },
+    });
   });
 });

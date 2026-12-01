@@ -5,6 +5,16 @@ import axios from "axios";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/auth-context";
 
+type ContaResumo = {
+  agencia?: string;
+  numeroConta?: string;
+  usuarios?: Array<{
+    usuario?: {
+      nomeCompleto?: string;
+    };
+  }>;
+};
+
 type Transacao = {
   transacaoId: string;
   valor: string;
@@ -12,6 +22,9 @@ type Transacao = {
   tipoOperacao: string;
   contaOrigemId: string | null;
   contaDestinoId: string | null;
+  contaOrigem?: ContaResumo | null;
+  contaDestino?: ContaResumo | null;
+  chavePixUtilizada?: string | null;
   transacaoEstornoId: string | null;
   motivoEstorno: string | null;
   dataEfetivacao: string | null;
@@ -243,10 +256,37 @@ export function PixExtrato({ revisao }: { revisao: number }) {
                     )
                   : "Não efetivada"}
             </p>
-            <p className="break-all text-gray-800">
-              Conta remetente: {selecionada.contaOrigemId || "Não informada"}
+            <p className="text-gray-800">
+              Origem:{" "}
+              {selecionada.contaOrigem?.usuarios?.[0]?.usuario?.nomeCompleto ||
+                (selecionada.tipoOperacao === "RECEBIMENTO_SIMULADO"
+                  ? "Pagador externo"
+                  : "Não informada")}
+              {selecionada.contaOrigem?.numeroConta &&
+                ` (Conta ${selecionada.contaOrigem.numeroConta}${
+                  selecionada.contaOrigem.agencia
+                    ? ` · Ag. ${selecionada.contaOrigem.agencia}`
+                    : ""
+                })`}
             </p>
-            <p className="break-all text-gray-800">ID: {selecionada.transacaoId}</p>
+            {selecionada.contaDestino && (
+              <p className="text-gray-800">
+                Destino:{" "}
+                {selecionada.contaDestino.usuarios?.[0]?.usuario?.nomeCompleto ||
+                  "Conta de destino"}
+                {selecionada.contaDestino.numeroConta &&
+                  ` (Conta ${selecionada.contaDestino.numeroConta}${
+                    selecionada.contaDestino.agencia
+                      ? ` · Ag. ${selecionada.contaDestino.agencia}`
+                      : ""
+                  })`}
+              </p>
+            )}
+            {selecionada.chavePixUtilizada && (
+              <p className="break-all text-gray-800">
+                Chave PIX: {selecionada.chavePixUtilizada}
+              </p>
+            )}
             <p className="text-gray-800">
               Status:{" "}
               {selecionada.transacaoEstornoId

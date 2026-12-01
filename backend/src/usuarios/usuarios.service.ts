@@ -216,11 +216,44 @@ export class UsuariosService {
       updateUsuarioDto.senha = await bcrypt.hash(updateUsuarioDto.senha, 10);
     }
 
+    const emailAlterado =
+      typeof updateUsuarioDto.email === 'string' &&
+      updateUsuarioDto.email.trim().toLowerCase() !==
+        usuarioExiste.email.trim().toLowerCase();
+
     const usuarioAtualizado = await this.prisma.$transaction(async (tx) => {
       const usuario = await tx.usuario.update({
         where: { usuarioId: id },
         data: updateUsuarioDto,
       });
+
+      if (emailAlterado && tx.chavePix?.updateMany) {
+        const desativadas = await tx.chavePix.updateMany({
+          where: {
+            tipoChave: 'EMAIL',
+            valorChave: {
+              equals: usuarioExiste.email,
+              mode: 'insensitive',
+            },
+            status: { in: ['ATIVA', 'SUSPENSA'] },
+            conta: {
+              usuarios: {
+                some: { usuarioId: id },
+              },
+            },
+          },
+          data: { status: 'INATIVA' },
+        });
+
+        if (desativadas.count > 0) {
+          await tx.logAtividade.create({
+            data: {
+              acao: 'INATIVACAO DE CHAVE PIX: EMAIL',
+              usuarioId: usuario.usuarioId,
+            },
+          });
+        }
+      }
 
       await tx.logAtividade.create({
         data: {
