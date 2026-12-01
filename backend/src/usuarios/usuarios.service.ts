@@ -383,6 +383,9 @@ export class UsuariosService {
     usuarioIdLogado: string,
     dataInicio?: string,
     dataFim?: string,
+    contaId?: string,
+    direcao?: string,
+    status?: string,
   ) {
     if (usuarioIdRota !== usuarioIdLogado) {
       throw new ForbiddenException(
@@ -392,19 +395,71 @@ export class UsuariosService {
 
     const usuario = await this.prisma.usuario.findFirst({
       where: { usuarioId: usuarioIdRota, status: 'ATIVO' },
-      include: { contas: { select: { contaId: true } } },
+      include: {
+        contas: {
+          select: {
+            contaId: true,
+            conta: { select: { agencia: true, numeroConta: true } },
+          },
+        },
+      },
     });
 
     if (!usuario) {
       throw new ForbiddenException('Usuário não encontrado ou inativo');
     }
 
+    const contaIdsUsuario = usuario.contas.map((vinculo) => vinculo.contaId);
+    let contaSelecionada: { agencia: string; numeroConta: string } | null =
+      null;
+    let contaIds = contaIdsUsuario;
+
+    if (contaId) {
+      const vinculoEncontrado = usuario.contas.find(
+        (vinculo) => vinculo.contaId === contaId,
+      );
+      if (!vinculoEncontrado) {
+        throw new ForbiddenException(
+          'Você não tem permissão para gerar relatório desta conta',
+        );
+      }
+      contaIds = [contaId];
+      contaSelecionada = vinculoEncontrado.conta ?? null;
+    }
+
+    const direcaoNormalizada = direcao?.trim().toUpperCase();
+    if (
+      direcaoNormalizada &&
+      direcaoNormalizada !== 'ENTRADA' &&
+      direcaoNormalizada !== 'SAIDA'
+    ) {
+      throw new BadRequestException(
+        'direcao inválida. Utilize ENTRADA ou SAIDA.',
+      );
+    }
+
+    const statusNormalizado = status?.trim().toUpperCase();
+    const statusPermitidos = ['EFETIVADA', 'PENDENTE', 'CANCELADA', 'FALHA'];
+    if (statusNormalizado && !statusPermitidos.includes(statusNormalizado)) {
+      throw new BadRequestException(
+        'status inválido para filtro de relatório.',
+      );
+    }
+
     const dataFiltro: { gte?: Date; lte?: Date } = {};
     if (dataInicio) {
-      dataFiltro.gte = new Date(dataInicio);
+      const inicioDate = new Date(dataInicio);
+      if (Number.isNaN(inicioDate.getTime())) {
+        throw new BadRequestException('dataInicio inválida.');
+      }
+      dataFiltro.gte = inicioDate;
     }
     if (dataFim) {
-      dataFiltro.lte = this.ajustarFimDoDia(dataFim);
+      const fimDate = this.ajustarFimDoDia(dataFim);
+      if (Number.isNaN(fimDate.getTime())) {
+        throw new BadRequestException('dataFim inválida.');
+      }
+      dataFiltro.lte = fimDate;
     }
 
     if (dataFiltro.gte && dataFiltro.lte && dataFiltro.lte < dataFiltro.gte) {
@@ -413,7 +468,6 @@ export class UsuariosService {
       );
     }
 
-    const contaIds = usuario.contas.map((vinculo) => vinculo.contaId);
     const filtroPeriodo: Prisma.TransacaoPixWhereInput =
       Object.keys(dataFiltro).length > 0
         ? {
@@ -436,11 +490,21 @@ export class UsuariosService {
       ...filtroPeriodo,
     };
 
+    const escopoContas: Prisma.TransacaoPixWhereInput =
+      direcaoNormalizada === 'SAIDA'
+        ? { contaOrigemId: { in: contaIds } }
+        : direcaoNormalizada === 'ENTRADA'
+          ? { contaDestinoId: { in: contaIds }, status: 'EFETIVADA' }
+          : {
+              OR: [
+                { contaOrigemId: { in: contaIds } },
+                { contaDestinoId: { in: contaIds }, status: 'EFETIVADA' },
+              ],
+            };
+
     const whereConsolidado: Prisma.TransacaoPixWhereInput = {
-      OR: [
-        { contaOrigemId: { in: contaIds } },
-        { contaDestinoId: { in: contaIds }, status: 'EFETIVADA' },
-      ],
+      ...escopoContas,
+      ...(statusNormalizado ? { status: statusNormalizado } : {}),
       ...(Object.keys(filtroPeriodo).length > 0
         ? { AND: [filtroPeriodo] }
         : {}),
@@ -448,14 +512,18 @@ export class UsuariosService {
 
     const [saidas, entradas, quantidadeTransacoes, transacoes] =
       await Promise.all([
-        this.prisma.transacaoPix.aggregate({
-          _sum: { valor: true },
-          where: whereSaidas,
-        }),
-        this.prisma.transacaoPix.aggregate({
-          _sum: { valor: true },
-          where: whereEntradas,
-        }),
+        direcaoNormalizada === 'ENTRADA'
+          ? Promise.resolve({ _sum: { valor: null } })
+          : this.prisma.transacaoPix.aggregate({
+              _sum: { valor: true },
+              where: whereSaidas,
+            }),
+        direcaoNormalizada === 'SAIDA'
+          ? Promise.resolve({ _sum: { valor: null } })
+          : this.prisma.transacaoPix.aggregate({
+              _sum: { valor: true },
+              where: whereEntradas,
+            }),
         this.prisma.transacaoPix.count({
           where: {
             ...whereConsolidado,
@@ -466,13 +534,13 @@ export class UsuariosService {
           where: whereConsolidado,
           include: {
             contaOrigem: {
-              select: { contaId: true, agencia: true, numeroConta: true },
+              select: { agencia: true, numeroConta: true },
             },
             contaDestino: {
-              select: { contaId: true, agencia: true, numeroConta: true },
+              select: { agencia: true, numeroConta: true },
             },
             usuarioSolicitante: {
-              select: { usuarioId: true, nomeCompleto: true },
+              select: { nomeCompleto: true },
             },
           },
           orderBy: [
@@ -487,7 +555,8 @@ export class UsuariosService {
     const totalRecebido = entradas._sum.valor ?? zero;
 
     return {
-      usuarioId: usuario.usuarioId,
+      titular: usuario.nomeCompleto,
+      conta: contaSelecionada,
       periodo: {
         dataInicio: dataInicio ?? null,
         dataFim: dataFim ?? null,
@@ -501,7 +570,6 @@ export class UsuariosService {
         quantidadeTransacoes,
       },
       transacoes: transacoes.map((t) => ({
-        transacaoId: t.transacaoId,
         valor: Number(t.valor),
         tipoOperacao: t.tipoOperacao,
         direcao: contaIds.includes(t.contaOrigemId ?? '') ? 'SAIDA' : 'ENTRADA',
@@ -509,11 +577,21 @@ export class UsuariosService {
         chavePixUtilizada: t.chavePixUtilizada,
         dataEfetivacao: t.dataEfetivacao,
         dataAgendamento: t.dataAgendamento,
-        contaOrigemId: t.contaOrigemId,
-        contaDestinoId: t.contaDestinoId,
-        contaOrigem: t.contaOrigem,
-        contaDestino: t.contaDestino,
-        usuarioSolicitante: t.usuarioSolicitante,
+        contaOrigem: t.contaOrigem
+          ? {
+              agencia: t.contaOrigem.agencia,
+              numeroConta: t.contaOrigem.numeroConta,
+            }
+          : null,
+        contaDestino: t.contaDestino
+          ? {
+              agencia: t.contaDestino.agencia,
+              numeroConta: t.contaDestino.numeroConta,
+            }
+          : null,
+        usuarioSolicitante: t.usuarioSolicitante
+          ? { nomeCompleto: t.usuarioSolicitante.nomeCompleto }
+          : null,
       })),
     };
   }

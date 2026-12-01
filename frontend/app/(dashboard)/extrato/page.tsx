@@ -18,6 +18,10 @@ import {
   type PixTransaction,
 } from "@/components/pix/pix-receipt";
 import { api } from "@/lib/api";
+import {
+  baixarRelatorioCsv,
+  type RelatorioUsuarioResponse,
+} from "@/lib/relatorio-csv";
 
 interface TransactionsResponse {
   data: PixTransaction[];
@@ -32,34 +36,6 @@ interface Filters {
   page: number;
   startDate: string;
   endDate: string;
-}
-
-interface UserReportResponse {
-  usuarioId: string;
-  resumo: {
-    totalEnviado: number;
-    totalRecebido: number;
-    balancoPeriodo: number;
-    quantidadeTransacoes: number;
-  };
-  transacoes?: Array<{
-    transacaoId: string;
-    valor: number;
-    tipoOperacao: string;
-    direcao?: string;
-    status: string;
-    chavePixUtilizada?: string | null;
-    dataEfetivacao?: string | null;
-    dataAgendamento?: string | null;
-    contaOrigem?: { agencia?: string; numeroConta?: string } | null;
-    contaDestino?: { agencia?: string; numeroConta?: string } | null;
-    usuarioSolicitante?: { nomeCompleto?: string } | null;
-  }>;
-}
-
-function escapeCsvCell(value: unknown): string {
-  const text = value === null || value === undefined ? "" : String(value);
-  return `"${text.replace(/"/g, '""')}"`;
 }
 
 const statusStyles: Record<string, string> = {
@@ -234,77 +210,22 @@ export default function ExtratoPage() {
     setError("");
 
     try {
-      const { data } = await api.get<UserReportResponse>(
+      const { data } = await api.get<RelatorioUsuarioResponse>(
         `/usuarios/${user.id}/relatorios/transacoes`,
         {
           params: {
+            ...(accountId ? { contaId: accountId } : {}),
             ...(inicio ? { dataInicio: inicio } : {}),
             ...(fim ? { dataFim: fim } : {}),
           },
         },
       );
 
-      const rows: string[][] = [
-        ["RELATORIO FINANCEIRO DO USUARIO"],
-        ["Usuario ID", data.usuarioId],
-        ["Periodo Inicio", inicio || "Inicio"],
-        ["Periodo Fim", fim || "Atual"],
-        ["Total de Entradas (R$)", Number(data.resumo.totalRecebido).toFixed(2)],
-        ["Total de Saidas (R$)", Number(data.resumo.totalEnviado).toFixed(2)],
-        ["Balanco do Periodo (R$)", Number(data.resumo.balancoPeriodo).toFixed(2)],
-        [
-          "Quantidade de Transacoes Efetivadas",
-          String(data.resumo.quantidadeTransacoes),
-        ],
-        [],
-        [
-          "ID Transacao",
-          "Data/Hora",
-          "Direcao",
-          "Tipo Operacao",
-          "Status",
-          "Valor (R$)",
-          "Chave PIX",
-        ],
-      ];
-
-      const listaTransacoes = data.transacoes ?? transactions;
-      for (const tx of listaTransacoes) {
-        const dataRef = tx.dataEfetivacao || tx.dataAgendamento || "";
-        const dataFormatada = dataRef
-          ? new Date(dataRef).toLocaleString("pt-BR")
-          : "";
-        rows.push([
-          tx.transacaoId,
-          dataFormatada,
-          "direcao" in tx && tx.direcao
-            ? tx.direcao
-            : "contaOrigemId" in tx && tx.contaOrigemId === accountId
-            ? "SAIDA"
-            : "ENTRADA",
-          tx.tipoOperacao,
-          tx.status,
-          Number(tx.valor).toFixed(2),
-          tx.chavePixUtilizada || "",
-        ]);
-      }
-
-      const csvContent =
-        "\uFEFF" +
-        rows.map((row) => row.map(escapeCsvCell).join(";")).join("\r\n");
-
-      const blob = new Blob([csvContent], {
-        type: "text/csv;charset=utf-8;",
+      baixarRelatorioCsv(data, {
+        dataInicio: inicio,
+        dataFim: fim,
+        titularFallback: user.name,
       });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      const sufixo = inicio || fim ? `_${inicio || "inicio"}_a_${fim || "atual"}` : "";
-      link.setAttribute("download", `relatorio_transacoes${sufixo}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
     } catch (requestError: unknown) {
       setError(
         getErrorMessage(
