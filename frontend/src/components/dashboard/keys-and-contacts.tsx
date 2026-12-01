@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
+import { copyToClipboard } from "@/lib/clipboard";
 
 interface PixKeyItem {
   chaveId: string;
@@ -117,12 +118,10 @@ export function KeysAndContacts() {
   }, [isTitular]);
 
   const handleCopy = async (id: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
+    const copied = await copyToClipboard(value);
+    if (copied) {
       setCopiedValue(id);
       setTimeout(() => setCopiedValue(null), 2000);
-    } catch {
-      // ignore clipboard errors
     }
   };
 
