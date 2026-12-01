@@ -53,13 +53,13 @@ export class CreateUsuarioDto {
   @IsCpfValido()
   cpfCnpj!: string;
 
-  @IsString({ message: 'O telefone deve ser uma string' })
+  @IsString({ message: 'O telefone é obrigatório' })
+  @IsNotEmpty({ message: 'O telefone é obrigatório' })
   @Matches(/^\d{10,11}$/, {
     message:
       'O telefone deve conter apenas números (DDD + número, entre 10 e 11 dígitos)',
   })
-  @IsOptional()
-  telefone?: string | null;
+  telefone!: string;
 
   @IsString()
   @IsNotEmpty({ message: 'A senha é obrigatória' })

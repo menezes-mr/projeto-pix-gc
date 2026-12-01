@@ -42,7 +42,7 @@ interface LoginData {
 interface RegistrationData extends LoginData {
   name: string;
   email: string;
-  phone?: string;
+  phone: string;
   receberSms?: boolean;
   receberEmail?: boolean;
   receberPush?: boolean;
@@ -328,13 +328,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = async (userData: RegistrationData) => {
     const document = userData.document.replace(/\D/g, "");
-    const phone = userData.phone?.replace(/\D/g, "");
+    const phone = userData.phone.replace(/\D/g, "");
 
     await api.post("/usuarios", {
       nomeCompleto: userData.name.trim(),
       email: userData.email.trim(),
       cpfCnpj: document,
-      telefone: phone || undefined,
+      telefone: phone,
       senha: userData.password,
       receberSms: userData.receberSms ?? false,
       receberEmail: userData.receberEmail ?? false,

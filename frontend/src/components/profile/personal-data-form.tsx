@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { User, Lock, Mail, Phone, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { User, Lock, Mail, Phone, Loader2, CheckCircle2, AlertCircle, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
+import { formatPhone } from "@/lib/utils";
 import { isAxiosError } from "axios";
 
 export function PersonalDataForm() {
@@ -15,23 +16,48 @@ export function PersonalDataForm() {
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
 
-  const email = customEmail ?? (user?.email || "");
-  const phone = customPhone ?? (user?.phone || "");
+  const savedEmail = user?.email || "";
+  const savedPhone = formatPhone(user?.phone || "");
+  const email = customEmail ?? savedEmail;
+  const phone = customPhone ?? savedPhone;
+  const hasChanges = email !== savedEmail || phone !== savedPhone;
+
+  const handleReset = () => {
+    setCustomEmail(null);
+    setCustomPhone(null);
+    setStatus("idle");
+    setMessage("");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setStatus("idle");
     setMessage("");
 
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (phoneDigits.length < 10 || phoneDigits.length > 11) {
+      setStatus("error");
+      setMessage("Informe um telefone válido com DDD (10 ou 11 dígitos).");
+      return;
+    }
+
+    setSaving(true);
+
     try {
-      await updateProfile({ email, phone });
+      await updateProfile({ email: email.trim(), phone: phoneDigits });
+      setCustomEmail(null);
+      setCustomPhone(null);
       setStatus("success");
       setMessage("Dados atualizados com sucesso!");
     } catch (err: unknown) {
       setStatus("error");
-      if (isAxiosError<{ message?: string }>(err)) {
-        setMessage(err.response?.data?.message || "Erro ao atualizar dados.");
+      if (isAxiosError<{ message?: string | string[] }>(err)) {
+        const apiMsg = err.response?.data?.message;
+        setMessage(
+          Array.isArray(apiMsg)
+            ? apiMsg.join(" ")
+            : apiMsg || "Erro ao atualizar dados.",
+        );
       } else {
         setMessage("Erro ao atualizar dados.");
       }
@@ -75,9 +101,12 @@ export function PersonalDataForm() {
         <Input
           label="Telefone"
           type="tel"
+          placeholder="(11) 99999-9999"
+          maxLength={15}
           value={phone}
-          onChange={(e) => setCustomPhone(e.target.value)}
+          onChange={(e) => setCustomPhone(formatPhone(e.target.value))}
           iconLeft={<Phone className="w-5 h-5" />}
+          required
         />
       </div>
 
@@ -95,8 +124,21 @@ export function PersonalDataForm() {
         </div>
       )}
 
-      <div className="flex justify-end mt-2">
-        <Button type="submit" disabled={saving} className="bg-indigo-600 hover:bg-indigo-700 gap-2">
+      <div className="flex justify-end items-center gap-3 mt-2">
+        <Button
+          type="button"
+          onClick={handleReset}
+          disabled={saving || (!hasChanges && status === "idle")}
+          className="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 gap-2 disabled:opacity-50"
+        >
+          <RotateCcw className="w-4 h-4" />
+          Limpar alterações
+        </Button>
+        <Button
+          type="submit"
+          disabled={saving || !hasChanges}
+          className="bg-indigo-600 hover:bg-indigo-700 gap-2 disabled:opacity-50"
+        >
           {saving && <Loader2 className="w-4 h-4 animate-spin" />}
           {saving ? "Salvando..." : "Salvar Alterações"}
         </Button>
