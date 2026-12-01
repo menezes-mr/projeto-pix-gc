@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
-  Shield,
   ShieldAlert,
   Lock,
   User,
@@ -24,6 +23,7 @@ import {
   Download,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { UruBankLogo } from "@/components/brand/urubank-logo";
 import axios from "axios";
 
 interface DetalheItem {
@@ -333,7 +333,7 @@ export default function AdminPage() {
     };
 
     const linhas: string[][] = [
-      ["RELATORIO CONSOLIDADO GLOBAL - ADMINISTRACAO PIX GC"],
+      ["RELATORIO CONSOLIDADO GLOBAL - ADMINISTRACAO URUBANK"],
       ["Periodo Inicio", relatorio.periodo.dataInicio],
       ["Periodo Fim", relatorio.periodo.dataFim],
       ["Volume Total Efetivado (R$)", Number(relatorio.volumeTotalEfetivado).toFixed(2)],
@@ -410,12 +410,10 @@ export default function AdminPage() {
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500" />
           
           <div className="flex flex-col items-center text-center gap-3 mb-8">
-            <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shadow-inner">
-              <Shield className="w-7 h-7" />
-            </div>
+            <UruBankLogo size="md" variant="dark" />
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-white">Central Administrativa</h1>
-              <p className="text-sm text-slate-400 mt-1">Acesso institucional e governança antifraude</p>
+              <p className="text-sm text-slate-400 mt-1">Acesso institucional e governança antifraude UruBank</p>
             </div>
           </div>
 
@@ -487,12 +485,12 @@ export default function AdminPage() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="bg-slate-900 border-b border-slate-800 px-6 py-4 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-600/30">
-            <Shield className="w-5 h-5" />
-          </div>
+          <UruBankLogo size="sm" variant="dark" showText={false} />
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-white text-base">Banco PIX GC</span>
+              <span className="font-bold text-white text-base">
+                Uru<span className="text-emerald-400">Bank</span>
+              </span>
               <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2 py-0.5 rounded-full">
                 ADMINISTRADOR
               </span>

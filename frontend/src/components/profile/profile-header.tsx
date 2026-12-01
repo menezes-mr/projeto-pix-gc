@@ -32,7 +32,7 @@ export function ProfileHeader() {
           </span>
         </div>
         <p className="text-sm text-gray-600">
-          BancoDigital Ag {user?.agency || "0001"} • C/C{" "}
+          UruBank • Ag {user?.agency || "0001"} • C/C{" "}
           {user?.accountNumber || "---"} •{" "}
           {currentRole === "TITULAR"
             ? "Titular da Conta"

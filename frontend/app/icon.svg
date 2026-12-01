@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="urubank-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#312e81" />
+      <stop offset="55%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#urubank-grad)" />
+  <path
+    d="M19 17v17c0 7.732 5.82 14 13 14s13-6.268 13-14V17h-7.5v16.8c0 3.7-2.462 6.7-5.5 6.7s-5.5-3-5.5-6.7V17H19z"
+    fill="#ffffff"
+  />
+  <circle cx="45" cy="17" r="4" fill="#34d399" />
+</svg>

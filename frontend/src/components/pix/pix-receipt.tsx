@@ -2,6 +2,7 @@
 
 import { Printer, CalendarClock, AlertCircle } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { UruBankLogo } from "@/components/brand/urubank-logo";
 
 export interface PixAccountSummary {
   contaId: string;
@@ -138,12 +139,13 @@ export function PixReceipt({
     originHolderFromApi ||
     (transaction.usuarioSolicitanteId
       ? "Usuário autenticado"
-      : "Sistema PIX GC");
+      : "UruBank");
 
   return (
     <section className="pix-receipt rounded-lg border border-gray-200 bg-white p-5">
-      <div className="mb-4 flex items-start justify-between gap-4">
-        <div>
+      <div className="mb-4 flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
+        <div className="flex flex-col gap-2">
+          <UruBankLogo size="sm" />
           <h2 className="text-lg font-bold text-gray-900">{receiptTitle}</h2>
         </div>
         <button
