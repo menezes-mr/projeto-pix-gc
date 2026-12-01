@@ -21,21 +21,34 @@ interface Recipient {
 
 interface StepValueProps {
   recipient: Recipient;
+  valorFixo?: number | null;
   onNext: (amount: number, scheduledAt: string | null) => void;
   onBack: () => void;
 }
 
 function toLocalDateTimeValue(date: Date) {
-  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  const localDate = new Date(
+    date.getTime() - date.getTimezoneOffset() * 60_000,
+  );
   return localDate.toISOString().slice(0, 16);
 }
 
-export function StepValue({ recipient, onNext, onBack }: StepValueProps) {
+export function StepValue({
+  recipient,
+  valorFixo,
+  onNext,
+  onBack,
+}: StepValueProps) {
   const { user } = useAuth();
   const balance = user?.balance ?? 0;
   const dailyLimit = user?.dailyLimit ?? 1000;
 
-  const [amountStr, setAmountStr] = useState("");
+  const [amountStr, setAmountStr] = useState(
+    valorFixo != null
+      ? valorFixo.toLocaleString("pt-BR", { minimumFractionDigits: 2 })
+      : "",
+  );
+  const isFixed = valorFixo != null;
   const [scheduleMode, setScheduleMode] = useState<"now" | "scheduled">("now");
   const [scheduledAt, setScheduledAt] = useState("");
   const [minimumScheduleLocal, setMinimumScheduleLocal] = useState("");
@@ -81,6 +94,7 @@ export function StepValue({ recipient, onNext, onBack }: StepValueProps) {
   };
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (isFixed) return;
     const val = e.target.value.replace(/\D/g, "");
     if (val === "") {
       setAmountStr("");
@@ -153,6 +167,7 @@ export function StepValue({ recipient, onNext, onBack }: StepValueProps) {
               type="text"
               value={amountStr}
               onChange={handleAmountChange}
+              readOnly={isFixed}
               placeholder="0,00"
               className={`text-5xl font-bold bg-transparent outline-none w-full text-center py-2 ${isInsufficient ? "text-red-600" : "text-gray-900"}`}
             />
@@ -184,31 +199,37 @@ export function StepValue({ recipient, onNext, onBack }: StepValueProps) {
           )}
         </div>
 
-        <div className="flex gap-2 mt-2 flex-wrap justify-center">
-          <button
-            type="button"
-            onClick={() => setFixedAmount(50)}
-            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-sm font-semibold text-gray-700 transition-colors"
-          >
-            R$ 50,00
-          </button>
-          <button
-            type="button"
-            onClick={() => setFixedAmount(100)}
-            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-sm font-semibold text-gray-700 transition-colors"
-          >
-            R$ 100,00
-          </button>
-          {balance > 0 && (
+        {isFixed ? (
+          <span className="text-xs font-medium text-gray-500 mt-2">
+            Valor definido pelo código Pix Copia e Cola.
+          </span>
+        ) : (
+          <div className="flex gap-2 mt-2 flex-wrap justify-center">
             <button
               type="button"
-              onClick={() => setFixedAmount(balance)}
+              onClick={() => setFixedAmount(50)}
               className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-sm font-semibold text-gray-700 transition-colors"
             >
-              Tudo ({formattedBalance})
+              R$ 50,00
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => setFixedAmount(100)}
+              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-sm font-semibold text-gray-700 transition-colors"
+            >
+              R$ 100,00
+            </button>
+            {balance > 0 && (
+              <button
+                type="button"
+                onClick={() => setFixedAmount(balance)}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-sm font-semibold text-gray-700 transition-colors"
+              >
+                Tudo ({formattedBalance})
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="border border-gray-200 bg-gray-50/50 rounded-xl p-4 flex flex-col gap-4">
