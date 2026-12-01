@@ -29,9 +29,11 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
   const [error, setError] = useState("");
   const [scheduledAt, setScheduledAt] = useState<string | null>(null);
   const [transaction, setTransaction] = useState<PixTransaction | null>(null);
+  const [valorFixo, setValorFixo] = useState<number | null>(null);
 
-  const handleNextKey = (rec: Recipient) => {
+  const handleNextKey = (rec: Recipient, valor?: number) => {
     setRecipient(rec);
+    setValorFixo(valor ?? null);
     setStep(2);
   };
 
@@ -47,12 +49,20 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
     setError("");
     try {
       const coords = await getCurrentCoordinates().catch(() => null);
-      const response = await api.post<PixTransaction>('/pix/transferencia', {
-        chavePixDestino: recipient.chavePix,
-        valor: amount,
-        ...(scheduledAt ? { dataAgendamento: new Date(scheduledAt).toISOString() } : {}),
-        ...(coords ? { latitude: coords.latitude, longitude: coords.longitude } : {}),
-      }, { timeout: 35000 });
+      const response = await api.post<PixTransaction>(
+        "/pix/transferencia",
+        {
+          chavePixDestino: recipient.chavePix,
+          valor: amount,
+          ...(scheduledAt
+            ? { dataAgendamento: new Date(scheduledAt).toISOString() }
+            : {}),
+          ...(coords
+            ? { latitude: coords.latitude, longitude: coords.longitude }
+            : {}),
+        },
+        { timeout: 35000 },
+      );
       setTransaction(response.data);
       await refreshAccount();
       onCompleted?.();
@@ -61,9 +71,11 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
       if (err instanceof LocationError) {
         setError(err.message);
       } else if (axios.isAxiosError(err)) {
-        setError(!err.response || err.response.status >= 500
-          ? "Não foi possível confirmar a transferência. Confira o extrato antes de tentar novamente."
-          : err.response.data?.message || "Erro ao transferir");
+        setError(
+          !err.response || err.response.status >= 500
+            ? "Não foi possível confirmar a transferência. Confira o extrato antes de tentar novamente."
+            : err.response.data?.message || "Erro ao transferir",
+        );
       } else {
         setError("Erro ao transferir");
       }
@@ -78,6 +90,7 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
     setAmount(0);
     setScheduledAt(null);
     setTransaction(null);
+    setValorFixo(null);
   };
 
   const stepTitles = {
@@ -121,7 +134,9 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
             {scheduledAt ? "Pix agendado" : "Transferência concluída"}
           </h2>
           <p className="text-gray-500 text-center">
-            {scheduledAt ? "O comprovante do agendamento está disponível abaixo." : "O comprovante da transferência está disponível abaixo."}
+            {scheduledAt
+              ? "O comprovante do agendamento está disponível abaixo."
+              : "O comprovante da transferência está disponível abaixo."}
           </p>
         </div>
         {transaction && (
@@ -141,7 +156,10 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
             }
           />
         )}
-        <Button onClick={resetFlow} className="mt-4 bg-gray-900 hover:bg-black text-white w-full max-w-xs">
+        <Button
+          onClick={resetFlow}
+          className="mt-4 bg-gray-900 hover:bg-black text-white w-full max-w-xs"
+        >
           Nova Transferência
         </Button>
       </div>
@@ -150,7 +168,6 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col overflow-hidden">
-      
       <div className="p-6 border-b border-gray-100 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -166,17 +183,34 @@ export function PixTransferFlow({ onCompleted }: { onCompleted?: () => void }) {
           </span>
         </div>
         <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
-          <div 
-            className="bg-indigo-600 h-full transition-all duration-500" 
-            style={{ width: stepProgress[step] }} 
+          <div
+            className="bg-indigo-600 h-full transition-all duration-500"
+            style={{ width: stepProgress[step] }}
           />
         </div>
       </div>
 
       <div className="flex-1">
         {step === 1 && <StepKey onNext={handleNextKey} />}
-        {step === 2 && recipient && <StepValue recipient={recipient} onNext={handleNextValue} onBack={() => setStep(1)} />}
-        {step === 3 && recipient && <StepConfirm recipient={recipient} amount={amount} scheduledAt={scheduledAt} onNext={handleConfirm} loading={loading} error={error} onBack={() => setStep(2)} />}
+        {step === 2 && recipient && (
+          <StepValue
+            recipient={recipient}
+            valorFixo={valorFixo}
+            onNext={handleNextValue}
+            onBack={() => setStep(1)}
+          />
+        )}
+        {step === 3 && recipient && (
+          <StepConfirm
+            recipient={recipient}
+            amount={amount}
+            scheduledAt={scheduledAt}
+            onNext={handleConfirm}
+            loading={loading}
+            error={error}
+            onBack={() => setStep(2)}
+          />
+        )}
       </div>
     </div>
   );
