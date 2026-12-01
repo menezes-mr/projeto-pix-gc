@@ -51,15 +51,9 @@ const statusLabels: Record<string, string> = {
   FALHA: "Não efetivado (Falha)",
 };
 
-function formatAccount(
-  account?: PixAccountSummary | null,
-  fallbackId?: string | null,
-) {
-  if (!account) return fallbackId || "Não informado";
-  const number = account.numeroConta
-    ? `Conta ${account.numeroConta}${account.agencia ? ` · Ag. ${account.agencia}` : ""}`
-    : account.contaId;
-  return number;
+function formatAccount(account?: PixAccountSummary | null): string | null {
+  if (!account?.numeroConta) return null;
+  return `Conta ${account.numeroConta}${account.agencia ? ` · Ag. ${account.agencia}` : ""}`;
 }
 
 export function PixReceipt({
@@ -151,9 +145,6 @@ export function PixReceipt({
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-gray-900">{receiptTitle}</h2>
-          <p className="mt-1 break-all text-xs text-gray-500">
-            Transação {transaction.transacaoId}
-          </p>
         </div>
         <button
           type="button"
@@ -234,32 +225,28 @@ export function PixReceipt({
           <dt className="text-xs text-gray-500">Origem (Pagador)</dt>
           <dd className="mt-1 text-sm font-semibold text-gray-900">
             {originName}
-            <span className="block break-all font-normal text-gray-500">
-              {formatAccount(origin, transaction.contaOrigemId)}
-            </span>
+            {formatAccount(origin) && (
+              <span className="block font-normal text-gray-500">
+                {formatAccount(origin)}
+              </span>
+            )}
           </dd>
         </div>
         <div>
           <dt className="text-xs text-gray-500">Destino (Recebedor)</dt>
           <dd className="mt-1 text-sm font-semibold text-gray-900">
             {destinationName}
-            <span className="block break-all font-normal text-gray-500">
-              {formatAccount(
-                transaction.contaDestino,
-                transaction.contaDestinoId,
-              )}
-            </span>
+            {formatAccount(transaction.contaDestino) && (
+              <span className="block font-normal text-gray-500">
+                {formatAccount(transaction.contaDestino)}
+              </span>
+            )}
           </dd>
         </div>
         <div>
           <dt className="text-xs text-gray-500">Solicitante / Autenticação</dt>
           <dd className="mt-1 text-sm font-semibold text-gray-900">
             {authenticatedBy}
-            {transaction.usuarioSolicitanteId && (
-              <span className="block break-all font-normal text-gray-500">
-                ID {transaction.usuarioSolicitanteId}
-              </span>
-            )}
           </dd>
         </div>
         {transaction.chavePixUtilizada && (
@@ -275,14 +262,6 @@ export function PixReceipt({
             <dt className="text-xs text-gray-500">Motivo da devolução</dt>
             <dd className="mt-1 text-sm font-semibold text-gray-900">
               {transaction.motivoEstorno}
-            </dd>
-          </div>
-        )}
-        {transaction.transacaoExternaId && (
-          <div>
-            <dt className="text-xs text-gray-500">Identificador externo</dt>
-            <dd className="mt-1 break-all text-sm font-semibold text-gray-900">
-              {transaction.transacaoExternaId}
             </dd>
           </div>
         )}

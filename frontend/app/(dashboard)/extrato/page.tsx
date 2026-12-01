@@ -466,7 +466,7 @@ export default function ExtratoPage() {
                     type="button"
                     onClick={() => setSelectedTransaction(transaction)}
                     className="flex min-w-0 flex-1 items-start gap-3 text-left hover:bg-gray-50 sm:rounded-md sm:p-2"
-                    aria-label={`Abrir comprovante da transação ${transaction.transacaoId}`}
+                    aria-label="Abrir comprovante da transação"
                   >
                     <span
                       className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
@@ -502,9 +502,23 @@ export default function ExtratoPage() {
                           !transaction.dataEfetivacao &&
                           " · Débito programado"}
                       </span>
-                      <span className="mt-1 block truncate text-xs text-gray-500">
-                        ID {transaction.transacaoId}
-                      </span>
+                      {(isOutgoing
+                        ? transaction.contaDestino?.usuarios?.[0]?.usuario
+                            ?.nomeCompleto || transaction.chavePixUtilizada
+                        : transaction.contaOrigem?.usuarios?.[0]?.usuario
+                            ?.nomeCompleto) && (
+                        <span className="mt-1 block truncate text-xs text-gray-500">
+                          {isOutgoing
+                            ? `Para: ${
+                                transaction.contaDestino?.usuarios?.[0]?.usuario
+                                  ?.nomeCompleto || transaction.chavePixUtilizada
+                              }`
+                            : `De: ${
+                                transaction.contaOrigem?.usuarios?.[0]?.usuario
+                                  ?.nomeCompleto
+                              }`}
+                        </span>
+                      )}
                     </span>
                     <span
                       className={`shrink-0 font-semibold tabular-nums ${

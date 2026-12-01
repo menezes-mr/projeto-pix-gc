@@ -80,17 +80,6 @@ export function StepKey({ onNext }: StepKeyProps) {
     const trimmed = keyToSubmit.trim();
     if (trimmed.length <= 3) return;
 
-    if (
-      (user?.document &&
-        trimmed.replace(/\D/g, "") === user.document.replace(/\D/g, "")) ||
-      (user?.email && trimmed.toLowerCase() === user.email.toLowerCase())
-    ) {
-      setError(
-        "Você não pode transferir para si mesmo (sua própria chave PIX).",
-      );
-      return;
-    }
-
     setLoading(true);
     setError("");
 
@@ -104,7 +93,7 @@ export function StepKey({ onNext }: StepKeyProps) {
       const data = response.data as Recipient;
 
       if (data.contaId && user?.contaId && data.contaId === user.contaId) {
-        setError("Você não pode transferir para a sua própria conta bancária.");
+        setError("Você não pode transferir para a mesma conta bancária.");
         return;
       }
 

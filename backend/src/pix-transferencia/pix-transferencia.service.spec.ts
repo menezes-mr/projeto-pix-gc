@@ -258,4 +258,39 @@ describe('PixTransferenciaService com HistoricoPixService', () => {
     expect(dadosGravados.longitude).toBe(coordenadas.longitude);
     expect(resultado).toBe(transacaoComCoordenadas);
   });
+
+  it('permite transferencia de conta em cotitularidade (OPERADOR) para conta propria diferente', async () => {
+    tx.conta.findUnique.mockResolvedValueOnce({
+      status: 'ATIVA',
+      limiteDiarioPix: new Prisma.Decimal(1000),
+      usuarios: [{ papel: 'OPERADOR', usuario: { status: 'ATIVO' } }],
+    });
+    tx.chavePix.findUnique.mockResolvedValueOnce({
+      contaId: 'conta-pessoal-do-operador',
+      status: 'ATIVA',
+      conta: {
+        status: 'ATIVA',
+        usuarios: [{ usuarioId: contexto.usuarioId, papel: 'TITULAR' }],
+      },
+    });
+
+    const resultado = await service.transferir(contexto, dto);
+
+    expect(resultado).toBe(transacao);
+    expect(tx.conta.update).toHaveBeenCalledTimes(2);
+    expect(emitirEvento).toHaveBeenCalledWith('pix.efetivado', transacao);
+  });
+
+  it('bloqueia transferencia para a mesma conta de origem', async () => {
+    tx.chavePix.findUnique.mockResolvedValueOnce({
+      contaId: contexto.contaOrigemId,
+      status: 'ATIVA',
+      conta: { status: 'ATIVA', usuarios: [] },
+    });
+
+    await expect(service.transferir(contexto, dto)).rejects.toThrow(
+      'Não é possível transferir para você mesmo ou para a sua própria conta',
+    );
+    expect(tx.conta.update).not.toHaveBeenCalled();
+  });
 });
