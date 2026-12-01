@@ -24,8 +24,9 @@ projeto-pix-gc/
 │   ├── prisma/               # Schema e migrações do PostgreSQL
 │   └── test/                 # Testes unitários e de integração
 ├── frontend/                 # Interface Web moderna em Next.js e Tailwind CSS
-│   ├── app/                  # Rotas do App Router ((auth), (dashboard))
+│   ├── app/                  # Rotas do App Router ((auth), (dashboard), admin)
 │   └── src/                  # Componentes de interface, contextos e cliente HTTP
+├── monitoring/               # Stack de observabilidade (Grafana, Prometheus e Node Exporter)
 ├── docker-compose.yml        # Orquestração local dos serviços e banco de dados
 └── .env.example              # Modelo padronizado de variáveis de ambiente
 ```
@@ -166,6 +167,38 @@ Trilha de auditoria e segurança das ações realizadas pelos usuários e admini
    * **Documentação Swagger:** [http://localhost:3333/docs](http://localhost:3333/docs)
    * **Prisma Studio (Banco de Dados Visual):** [http://localhost:5555](http://localhost:5555)
    * **PostgreSQL:** `localhost:5432` (banco: `pix_db`, usuário: `pix_user`)
+
+## Monitoramento (Grafana e Prometheus)
+
+A stack de observabilidade roda de forma independente em [monitoring/compose.yml](monitoring/compose.yml) (para não ser reiniciada durante deploys da aplicação) e coleta métricas do backend (`127.0.0.1:9464`), do host (`node-exporter` em `127.0.0.1:9100`) e do próprio Prometheus (`127.0.0.1:19090`).
+
+### Executar localmente (Linux)
+Com a aplicação principal já rodando (`docker compose up -d --build`), defina uma senha para o Grafana e inicie a stack:
+
+```bash
+export GRAFANA_ADMIN_PASSWORD='defina-uma-senha-forte'
+export GRAFANA_ROOT_URL='http://localhost:13001/'
+docker compose -p pix-monitoring -f monitoring/compose.yml up -d
+```
+
+* **Grafana (Dashboards PIX e infraestrutura):** [http://localhost:13001](http://localhost:13001)
+  * **Usuário padrão:** `admin` (ou o valor de `GRAFANA_ADMIN_USER`)
+  * **Senha:** valor definido em `GRAFANA_ADMIN_PASSWORD` *(aplicada apenas na primeira criação do volume `grafana_data`)*
+* **Prometheus (Targets):** [http://localhost:19090/targets](http://localhost:19090/targets)
+
+### Acessar o Grafana na VPS
+Na pasta do projeto na VPS, informe o IP público (ou domínio HTTPS com proxy reverso) antes de subir a stack:
+
+```bash
+export GRAFANA_ADMIN_PASSWORD='defina-uma-senha-forte'
+export GRAFANA_ROOT_URL='http://IP_DA_VPS:13001/'
+docker compose -p pix-monitoring -f monitoring/compose.yml up -d
+```
+
+* Acesse `http://IP_DA_VPS:13001` no navegador (com a porta TCP `13001` liberada no firewall da VPS; para uso permanente, prefira HTTPS via proxy reverso).
+* **Não exponha** as portas internas de métricas (`19090`, `9100` e `9464`).
+* Para parar o monitoramento sem perder os dados, execute `docker compose -p pix-monitoring -f monitoring/compose.yml down` (evite `down -v`).
+* Mais detalhes sobre os painéis e métricas PIX estão em [monitoring/README.md](monitoring/README.md).
 
 ## Comandos Úteis
 
