@@ -30,6 +30,119 @@ projeto-pix-gc/
 └── .env.example              # Modelo padronizado de variáveis de ambiente
 ```
 
+## Estrutura do Banco de Dados
+
+O banco de dados utiliza **PostgreSQL** gerenciado via **Prisma ORM** ([backend/prisma/schema.prisma](backend/prisma/schema.prisma)) e é composto por **7 tabelas** principais:
+
+```mermaid
+erDiagram
+  Usuario ||--o{ UsuarioConta : "possui vínculo"
+  Conta ||--o{ UsuarioConta : "possui membros"
+  Conta ||--o{ ChavePix : "possui chaves"
+  Usuario ||--o{ ContatoPix : "salva contatos"
+  Usuario ||--o{ LogAtividade : "registra auditoria"
+  Conta ||--o{ TransacaoPix : "origem (ContaOrigem)"
+  Conta ||--o{ TransacaoPix : "destino (ContaDestino)"
+  Usuario ||--o{ TransacaoPix : "solicita"
+  TransacaoPix |o--o| TransacaoPix : "estorno (1:1)"
+```
+
+### 1. `Usuario`
+Armazena os dados cadastrais, credenciais de acesso, papel institucional e preferências de notificação dos usuários.
+
+| Atributo | Tipo | Restrições / Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `usuarioId` | `String` (UUID) | `PK`, `@default(uuid())` | Identificador único do usuário. |
+| `cpfCnpj` | `String` | `UNIQUE`, `NOT NULL` | CPF (11 dígitos) ou CNPJ (14 dígitos). |
+| `nomeCompleto` | `String` | `NOT NULL` | Nome completo do usuário. |
+| `email` | `String` | `UNIQUE`, `NOT NULL` | E-mail de login e contato. |
+| `telefone` | `String` | `NULLABLE` | Telefone com DDD (obrigatório e único no cadastro/edição pela API). |
+| `status` | `String` | `@default("ATIVO")` | Situação cadastral (`ATIVO`, `INATIVO`, `BLOQUEADO`). |
+| `papelSistema` | `String` | `@default("USUARIO")` | Papel global no sistema (`USUARIO` ou `ADMIN`). |
+| `dataCriacao` | `DateTime` | `@default(now())` | Data/hora de criação do registro. |
+| `dataAtualizacao` | `DateTime` | `@updatedAt` | Data/hora da última atualização. |
+| `senha` | `String` | `NOT NULL` | Hash `bcrypt` da senha do usuário. |
+| `receberSms` | `Boolean` | `@default(false)` | Preferência de notificação via SMS. |
+| `receberEmail` | `Boolean` | `@default(false)` | Preferência de notificação via E-mail. |
+| `receberPush` | `Boolean` | `@default(false)` | Preferência de notificação via Push. |
+
+### 2. `Conta`
+Representa as contas correntes bancárias, saldos e limites diários PIX.
+
+| Atributo | Tipo | Restrições / Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `contaId` | `String` (UUID) | `PK`, `@default(uuid())` | Identificador único da conta bancária. |
+| `agencia` | `String` | `NOT NULL` | Código da agência bancária (ex.: `0001`). |
+| `numeroConta` | `String` | `UNIQUE`, `NOT NULL` | Número da conta corrente com dígito verificador. |
+| `saldo` | `Decimal(10, 2)` | `@default(0.00)` | Saldo disponível em conta. |
+| `limiteDiarioPix` | `Decimal(10, 2)` | `@default(1000.00)` | Limite diário configurado para envio de PIX. |
+| `status` | `String` | `@default("ATIVA")` | Situação da conta (`ATIVA`, `INATIVA`, `BLOQUEADA`). |
+| `dataCriacao` | `DateTime` | `@default(now())` | Data/hora de abertura da conta. |
+| `dataAtualizacao` | `DateTime` | `@updatedAt` | Data/hora da última atualização. |
+
+### 3. `UsuarioConta`
+Tabela associativa (N:N) que vincula usuários às contas bancárias e define seu papel de permissão (co-titularidade).
+
+| Atributo | Tipo | Restrições / Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `usuarioId` | `String` (UUID) | `PK`, `FK -> Usuario.usuarioId` | Usuário vinculado à conta. |
+| `contaId` | `String` (UUID) | `PK`, `FK -> Conta.contaId` | Conta bancária vinculada. |
+| `papel` | `String` | `NOT NULL` | Nível de acesso na conta (`TITULAR`, `OPERADOR`, `DEPENDENTE`). |
+
+### 4. `ChavePix`
+Armazena as chaves PIX associadas às contas bancárias (limite de 5 chaves ativas por conta).
+
+| Atributo | Tipo | Restrições / Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `chaveId` | `String` (UUID) | `PK`, `@default(uuid())` | Identificador único da chave PIX. |
+| `tipoChave` | `String` | `NOT NULL` | Tipo da chave (`CPF`, `CNPJ`, `EMAIL`, `TELEFONE`, `ALEATORIA`). |
+| `valorChave` | `String` | `UNIQUE`, `NOT NULL` | Valor único da chave cadastrada. |
+| `status` | `String` | `@default("ATIVA")` | Estado da chave (`ATIVA`, `SUSPENSA`, `INATIVA`). |
+| `dataCriacao` | `DateTime` | `@default(now())` | Data/hora de criação/reativação da chave. |
+| `contaId` | `String` (UUID) | `FK -> Conta.contaId` | Conta bancária dona da chave PIX. |
+
+### 5. `ContatoPix`
+Agenda de contatos PIX favoritos salvos pelo titular da conta.
+
+| Atributo | Tipo | Restrições / Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `contatoId` | `String` (UUID) | `PK`, `@default(uuid())` | Identificador único do contato salvo. |
+| `nomeContato` | `String` | `NOT NULL` | Nome/apelido do destinatário salvo. |
+| `chavePix` | `String` | `NOT NULL` | Valor da chave PIX do contato. |
+| `tipoChave` | `String` | `NOT NULL` | Tipo da chave PIX do contato. |
+| `usuarioId` | `String` (UUID) | `FK -> Usuario.usuarioId` | Usuário proprietário do contato na agenda. |
+
+### 6. `TransacaoPix`
+Registra todas as movimentações financeiras PIX (transferências imediatas, agendamentos, estornos e recebimentos simulados). Possui índice composto `@@index([status, dataAgendamento])` para acelerar a execução do agendador.
+
+| Atributo | Tipo | Restrições / Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `transacaoId` | `String` (UUID) | `PK`, `@default(uuid())` | Identificador único da transação. |
+| `chavePixUtilizada` | `String` | `NULLABLE` | Chave PIX usada na transferência ou recebimento. |
+| `valor` | `Decimal(10, 2)` | `NOT NULL` | Valor monetário da operação. |
+| `tipoOperacao` | `String` | `NOT NULL` | Tipo da operação (`TRANSFERENCIA_SAIDA`, `RECEBIMENTO_SIMULADO`, `ESTORNO`). |
+| `status` | `String` | `NOT NULL` | Status (`EFETIVADA`, `PENDENTE`, `CANCELADA`, `FALHA`). |
+| `latitude` | `Float` | `NULLABLE` | Latitude registrada no momento da transferência (opcional). |
+| `longitude` | `Float` | `NULLABLE` | Longitude registrada no momento da transferência (opcional). |
+| `dataAgendamento` | `DateTime` | `NULLABLE` | Data/hora programada para PIX agendado. |
+| `dataEfetivacao` | `DateTime` | `NULLABLE` | Data/hora em que o débito/crédito foi efetivado. |
+| `transacaoExternaId` | `String` | `UNIQUE`, `NULLABLE` | Chave de idempotência para recebimentos externos/simulados. |
+| `transacaoEstornoId` | `String` (UUID) | `UNIQUE`, `FK -> TransacaoPix.transacaoId`, `NULLABLE` | Referência 1:1 para a transação de estorno vinculada. |
+| `motivoEstorno` | `String` | `NULLABLE` | Justificativa opcional informada na devolução do PIX. |
+| `contaOrigemId` | `String` (UUID) | `FK -> Conta.contaId`, `NULLABLE` | Conta pagadora da transação. |
+| `contaDestinoId` | `String` (UUID) | `FK -> Conta.contaId`, `NULLABLE` | Conta recebedora da transação. |
+| `usuarioSolicitanteId` | `String` (UUID) | `FK -> Usuario.usuarioId` (`ON DELETE SET NULL`), `NULLABLE` | Usuário autenticado que solicitou a operação. |
+
+### 7. `LogAtividade`
+Trilha de auditoria e segurança das ações realizadas pelos usuários e administradores.
+
+| Atributo | Tipo | Restrições / Padrão | Descrição |
+| :--- | :--- | :--- | :--- |
+| `logId` | `String` (UUID) | `PK`, `@default(uuid())` | Identificador único do registro de log. |
+| `acao` | `String` | `NOT NULL` | Descrição da ação registrada (ex.: `TRANSFERENCIA PIX`, `ESTORNO_PIX`, `BLOQUEIO_POR_FRAUDE`, `TENTATIVA_LOGIN_FALHA`). |
+| `dataHora` | `DateTime` | `@default(now())` | Data/hora da ocorrência do evento. |
+| `usuarioId` | `String` (UUID) | `FK -> Usuario.usuarioId` | Usuário associado ao evento de auditoria. |
+
 ## Pré-requisitos
 
 * Docker e Docker Compose instalados
